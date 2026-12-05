@@ -107,6 +107,9 @@ ru:
   text_pull_request_link_bare_refs: "Иначе связываются только ссылки с ключевым словом (%{keywords})."
   text_pull_request_link_branch_refs: "Например: 123-login-page, feature/123-login-page или issue-123"
   text_pull_request_apply_fix_keywords: "Когда запрос на слияние со ссылкой «fixes #123» сливается, задача обновляется так же, как при коммите. См. «%{link}» на вкладке «Хранилища» в настройках."
+  label_pull_request_settings_issue_updates: "Обновления задач"
+  setting_pull_request_bot_user: "Пользователь-бот"
+  text_pull_request_bot_user: "Автор изменений задач, вносимых плагином, например по ключевым словам изменения статуса. Если не задан — Аноним."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Управление настройками запросов на слияние

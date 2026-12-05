@@ -95,6 +95,9 @@ es:
   text_pull_request_link_bare_refs: "En caso contrario, solo se vinculan las referencias con una palabra clave (%{keywords})."
   text_pull_request_link_branch_refs: "p. ej. 123-pagina-login, feature/123-pagina-login o issue-123"
   text_pull_request_apply_fix_keywords: "Al fusionar un pull request que contiene «fixes #123», la petición se actualiza igual que con un commit. Consulte %{link} en la configuración de repositorios."
+  label_pull_request_settings_issue_updates: "Actualizaciones de peticiones"
+  setting_pull_request_bot_user: "Usuario bot"
+  text_pull_request_bot_user: "Autor de las actualizaciones de peticiones hechas por el plugin, por ejemplo por las palabras clave para la corrección. Anónimo si está vacío."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Administrar la configuración de pull requests

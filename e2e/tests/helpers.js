@@ -53,10 +53,28 @@ export async function createIssue(request, { project = 'acme', subject, descript
   return (await response.json()).issue
 }
 
-export async function getIssue(request, id) {
-  const response = await request.get(`/issues/${id}.json`, { headers: { 'X-Redmine-API-Key': ADMIN_API_KEY } })
+export async function getIssue(request, id, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const response = await request.get(`/issues/${id}.json${query ? `?${query}` : ''}`, { headers: { 'X-Redmine-API-Key': ADMIN_API_KEY } })
   expect(response.ok()).toBeTruthy()
   return (await response.json()).issue
+}
+
+export async function getJournals(request, id) {
+  return (await getIssue(request, id, { include: 'journals' })).journals
+}
+
+// Changes plugin settings in the form, e.g. { bot_user_id: 'Robo Tester' }:
+// select options by label, checkboxes by boolean. Needs a logged in admin.
+export async function setPluginSettings(page, settings) {
+  await page.goto('/settings/plugin/redmine_pull_requests')
+  for (const [name, value] of Object.entries(settings)) {
+    const field = page.locator(`#settings_${name}`)
+    if (typeof value === 'boolean') await field.setChecked(value)
+    else await field.selectOption({ label: value })
+  }
+  await page.getByRole('button', { name: 'Apply' }).click()
+  await expect(page.locator('#flash_notice')).toBeVisible()
 }
 
 export async function resetMockApi(request) {

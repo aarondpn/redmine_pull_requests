@@ -103,7 +103,7 @@ module RedminePullRequests
       end
       return false unless rule
 
-      issue.init_journal(User.anonymous,
+      issue.init_journal(RedminePullRequests.bot_user,
                          ll(Setting.default_language, :"text_status_changed_by_#{@pull_request.kind}", @pull_request.reference))
       issue.assign_attributes rule.slice(*Issue.attribute_names)
       return false unless issue.changes.any?
