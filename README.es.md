@@ -111,6 +111,7 @@ Opcionales y desactivadas por defecto, en la sección *Actualizaciones de petici
 | Opción | Descripción |
 | --- | --- |
 | Usuario bot | Autor de las entradas que escribe el plugin, por ejemplo por las palabras clave para la corrección. Anónimo si no se configura o está bloqueado. Use una cuenta dedicada, por ejemplo sin notificaciones por correo. |
+| Notas en el historial | Una nota en las peticiones vinculadas cuando un pull request se abre o está listo para revisión, se aprueba, recibe solicitudes de cambios (con el inicio de la revisión), se fusiona (rama de destino y commit) o se cierra sin fusionar. Una vez por evento, también si se reenvía un webhook. Las aprobaciones y solicitudes de cambios requieren el evento de GitHub *Pull request reviews*; GitLab solo envía aprobaciones. |
 
 ### Tokens de acceso
 

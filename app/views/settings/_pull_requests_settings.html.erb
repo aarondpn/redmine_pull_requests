@@ -65,4 +65,10 @@
                    id: 'settings_bot_user_id' %>
     <em class="info"><%= l(:text_pull_request_bot_user) %></em>
   </p>
+  <p>
+    <%= label_tag 'settings_issue_notes', l(:setting_pull_request_issue_notes) %>
+    <%= hidden_field_tag 'settings[issue_notes]', '0', id: nil %>
+    <%= check_box_tag 'settings[issue_notes]', '1', settings['issue_notes'].to_s == '1', id: 'settings_issue_notes' %>
+    <em class="info"><%= l(:text_pull_request_issue_notes) %></em>
+  </p>
 </fieldset>

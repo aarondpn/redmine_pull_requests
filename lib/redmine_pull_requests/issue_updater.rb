@@ -1,0 +1,101 @@
+# frozen_string_literal: true
+
+module RedminePullRequests
+  # Adds a history note for a pull request Activity to the linked issues
+  # ("History notes" setting), written by the bot user. Each activity updates
+  # each issue once: redelivered webhooks are ignored, but an issue that could
+  # not be updated is tried again on the next delivery.
+  class IssueUpdater
+    include Redmine::I18n
+
+    # Characters of a review text quoted in the note
+    BODY_LIMIT = 300
+
+    def initialize(pull_request, activity)
+      @pull_request = pull_request
+      @activity = activity
+    end
+
+    # Returns the updated issues
+    def update
+      return [] unless @activity && enabled?
+      # a late "opened" delivery for a pull request that is already merged or closed
+      return [] if @activity.type == 'ready' && !@pull_request.open?
+
+      issues = RedminePullRequests.allowed_issues(@pull_request.issue_pull_requests.pluck(:issue_id),
+                                                  @pull_request.provider, @pull_request.repository)
+      issues.select { |issue| update_once(issue) }
+    end
+
+    private
+
+    # The activity is recorded per issue together with its update, so a failed
+    # update is rolled back with it. A concurrent delivery of the same activity
+    # waits for this transaction and then finds the activity recorded.
+    # Tries again once if the issue was changed at the same time, in a new
+    # transaction: with REPEATABLE READ (the default of MySQL) the first one
+    # would read the outdated issue again.
+    def update_once(issue)
+      attempts = 0
+      begin
+        updated = false
+        PullRequestActivity.transaction(requires_new: true) do
+          if PullRequestActivity.claim(@pull_request, "#{@activity.key}:#{issue.id}")
+            updated = update_issue(issue)
+            raise ActiveRecord::Rollback unless updated
+          end
+        end
+        updated
+      rescue ActiveRecord::StaleObjectError
+        attempts += 1
+        retry if attempts == 1
+        Rails.logger.warn("Issue ##{issue.id} was changed concurrently, not updated for #{@pull_request.reference}")
+        false
+      end
+    end
+
+    def enabled?
+      RedminePullRequests.setting?('issue_notes')
+    end
+
+    # Returns true if the issue was updated
+    def update_issue(issue)
+      issue.reload
+      change_issue(issue)
+    rescue ActiveRecord::RecordNotFound # deleted in the meantime
+      false
+    end
+
+    def change_issue(issue)
+      issue.init_journal(RedminePullRequests.bot_user, note)
+      issue.save.tap do |saved|
+        Rails.logger.warn("Issue ##{issue.id} could not be updated for #{@pull_request.reference}: #{issue.errors.full_messages}") unless saved
+      end
+    end
+
+    def note
+      text = ll(Setting.default_language, :"text_pull_request_note_#{@activity.type}",
+                reference: @pull_request.reference, url: @pull_request.url,
+                user: escape(@activity.user.presence || '?'), branch: escape(@pull_request.base_ref),
+                sha: @activity.sha.to_s.first(8))
+      body = quote(@activity.body)
+      body ? "#{text}\n\n#{body}" : text
+    end
+
+    # The start of the review text as a quote
+    def quote(body)
+      body = body.to_s.strip
+      return if body.empty?
+
+      body = "#{body.first(BODY_LIMIT).rstrip}…" if body.length > BODY_LIMIT
+      escape(body).lines.map { |line| "> #{line.rstrip}" }.join("\n")
+    end
+
+    # Text from GitHub or GitLab doesn't run Redmine macros ("!{{" escapes
+    # one, also the last two braces of "{{{macro}}}") and doesn't mention
+    # Redmine users: after a zero width space Redmine reads no login
+    def escape(text)
+      text.to_s.gsub(/\{\{(?=\w)/, '!{{').gsub(/(?<!\w)@(?=[\w.@-])/, "@\u200B")
+    end
+  end
+end

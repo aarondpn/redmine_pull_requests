@@ -21,7 +21,8 @@ Redmine::Plugin.register :redmine_pull_requests do
              'link_bare_refs' => '1',
              'link_branch_refs' => '1',
              'apply_fix_keywords' => '1',
-             'bot_user_id' => ''
+             'bot_user_id' => '',
+             'issue_notes' => '0'
            }
 
   project_module :pull_requests do
