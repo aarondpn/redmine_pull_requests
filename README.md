@@ -42,7 +42,7 @@
 - **Live details**: state, author, branches, diff stats, reviewers and review decision, CI checks or pipeline, comments and unresolved threads
 - **Link by URL** or automatically via **webhooks** from `#123` in the title, description or branch name
 - **Fixing keywords**: merging a pull request that says `Fixes #123` resolves the issue, like a commit would
-- **Optional issue updates**: history notes and status changes when a pull request is ready for review, reviewed, merged or closed
+- **Optional issue updates**: history notes when a pull request is ready for review, reviewed, merged or closed, and status changes when it is ready for review or merged
 - **Allowed repositories per project**, so links only reach projects that trust a repository
 - **[REST API](API.md)**, permissions per role, translated into 8 languages
 
@@ -113,7 +113,7 @@ Optional, off by default, in the *Issue updates* section of the plugin settings:
 | --- | --- |
 | Bot user | Author of the journals the plugin writes, e.g. for fixing keywords. Anonymous if not set or locked. Use a dedicated account, e.g. without email notifications. |
 | History notes | A note on the linked issues when a pull request is opened or ready for review, approved, gets changes requested (with the start of the review), merged (target branch and commit) or closed without merging. Once per event, also when a webhook is redelivered. Approvals and change requests need the GitHub event *Pull request reviews*; GitLab only sends approvals. |
-| Status when ready for review, status on merge | Set when a pull request is opened (not as a draft), reopened or marked ready for review, and when it is merged, on the issues it references with a keyword (`refs #123`, `fixes #123`) or in its branch name and on issues it was linked to by hand. Issues it only mentions (`#123` without a keyword, the URL of the issue) and closed issues keep their status. On merge, issues with a fixing keyword follow that keyword, and an issue that another open pull request references waits for that one. Needs a bot user: the status only changes if the issue's workflow allows the bot user that change, otherwise the issue only gets the note. Give the bot user a role of its own whose workflow allows just these changes, and don't make it an administrator: administrators may make every transition of any role. |
+| Status when ready for review, status on merge | Set when a pull request is opened or reopened (not as a draft) or marked ready for review, and when it is merged, on the issues it references with a keyword (`refs #123`, `fixes #123`) or in its branch name and on issues it was linked to by hand. Issues it only mentions (`#123` without a keyword, the URL of the issue) and closed issues keep their status. On merge, an issue whose status is set by a fixing keyword keeps that status, and an issue that another open pull request (also a draft) references is left alone until the last of them is merged or closed. Needs a bot user: the status only changes if the issue's workflow allows the bot user that change, otherwise the status stays as it is. Add the bot user to the projects with a role of its own whose workflow allows just these changes, and don't make it an administrator: administrators may make every transition of any role. |
 
 ### Access tokens
 

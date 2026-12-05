@@ -107,8 +107,8 @@ zh:
   text_pull_request_note_closed: "%{reference} 未合并即被关闭。"
   setting_pull_request_ready_status: "可供审查时的状态"
   setting_pull_request_merged_status: "合并时的状态"
-  text_pull_request_ready_status: "拉取请求被创建（非草稿）、重新打开或标记为可供审查时，设置到它通过关键字或分支名称引用的问题以及手动关联的问题上。仅被提及的问题（不带关键字的“#123”）和已关闭的问题保持原状态。需要一个工作流允许其将问题改为此状态的机器人用户。"
-  text_pull_request_merged_status: "拉取请求被合并时，按相同条件设置到相同的问题上。带有“用于解决问题的关键字”的问题由该关键字决定状态；只要还有其他已开启的拉取请求引用该问题，也不会设置。"
+  text_pull_request_ready_status: "拉取请求被创建或重新打开（非草稿）或标记为可供审查时，设置到它通过关键字或分支名称引用的问题以及手动关联的问题上。仅被提及的问题（不带关键字的“#123”或问题的 URL）和已关闭的问题保持原状态。需要一个机器人用户，其在项目中的角色按工作流可以进行此更改。"
+  text_pull_request_merged_status: "拉取请求被合并时，按相同条件设置到相同的问题上。状态由“用于解决问题的关键字”设置的问题除外；只要还有其他已开启的拉取请求引用该问题，也不会设置，而是在其中最后一个被合并或关闭时设置。"
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: 管理拉取请求配置

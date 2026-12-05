@@ -107,8 +107,8 @@ es:
   text_pull_request_note_closed: "%{reference} se cerró sin fusionar."
   setting_pull_request_ready_status: "Estado al estar listo para revisión"
   setting_pull_request_merged_status: "Estado al fusionar"
-  text_pull_request_ready_status: "Se aplica a las peticiones que un pull request referencia con una palabra clave o en el nombre de su rama, o a las que se vinculó manualmente, cuando se abre (no como borrador), se reabre o se marca como listo para revisión. Las peticiones solo mencionadas («#123» sin palabra clave) y las cerradas conservan su estado. Requiere un usuario bot al que el flujo de trabajo permita cambiar la petición a este estado."
-  text_pull_request_merged_status: "Se aplica a las mismas peticiones y con las mismas condiciones cuando un pull request se fusiona. No a las peticiones con una palabra clave para la corrección, que decide su estado, ni mientras otro pull request abierto referencie la petición."
+  text_pull_request_ready_status: "Se aplica a las peticiones que un pull request referencia con una palabra clave o en el nombre de su rama, o a las que se vinculó manualmente, cuando se abre o se reabre (no como borrador) o se marca como listo para revisión. Las peticiones solo mencionadas («#123» sin palabra clave o su URL) y las cerradas conservan su estado. Requiere un usuario bot cuyo rol en el proyecto pueda hacer este cambio según el flujo de trabajo."
+  text_pull_request_merged_status: "Se aplica a las mismas peticiones y con las mismas condiciones cuando un pull request se fusiona. No a las peticiones cuyo estado fija una palabra clave para la corrección, ni mientras otro pull request abierto referencie la petición: en ese caso se aplica cuando el último de ellos se fusiona o se cierra."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Administrar la configuración de pull requests
