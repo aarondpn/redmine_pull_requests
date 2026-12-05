@@ -21,7 +21,9 @@ Setting.rest_api_enabled = '1'
 Setting.host_name = 'localhost:3000'
 Setting.default_language = 'en'
 closed = IssueStatus.find_by!(name: 'Resolved')
-Setting.commit_update_keywords = [{ 'keywords' => 'fixes,closes,resolves', 'status_id' => closed.id.to_s, 'done_ratio' => '100' }]
+Setting.commit_update_keywords = [{ 'keywords' => 'fixes,closes,resolves', 'status_id' => closed.id.to_s, 'done_ratio' => '100' },
+                                  # a rule that sets no status
+                                  { 'keywords' => 'progresses', 'done_ratio' => '50' }]
 Setting.plugin_redmine_pull_requests = Setting.plugin_redmine_pull_requests.merge(
   'github_api_url' => 'http://mock-api:4010',
   'github_token' => 'e2e-github-token',

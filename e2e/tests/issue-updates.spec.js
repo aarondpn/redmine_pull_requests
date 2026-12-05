@@ -252,6 +252,31 @@ test.describe('status sync', () => {
     })
   })
 
+  test('sets the merge status when no fixing keyword sets one', async ({ page, request }) => {
+    await withStatuses(page, {}, async () => {
+      // the rule of "progresses" only sets the done ratio
+      const progressed = await createIssue(request)
+      const number = uniqueNumber()
+      const options = { number, title: 'Progress', body: `progresses #${progressed.id}` }
+      await sendWebhook(request, pullRequestPayload('opened', options))
+      await sendWebhook(request, pullRequestPayload('closed', { ...options, state: 'closed', merged: true, mergeCommitSha: SHA }))
+      expect(await getIssue(request, progressed.id)).toMatchObject({ status: { name: 'Closed' }, done_ratio: 50 })
+
+      // fixing keywords are not applied
+      await setPluginSettings(page, { apply_fix_keywords: false })
+      try {
+        const fixed = await createIssue(request)
+        const other = { number: uniqueNumber(), title: 'Not applied', body: `fixes #${fixed.id}` }
+        await sendWebhook(request, pullRequestPayload('opened', other))
+        const merged = await sendWebhook(request, pullRequestPayload('closed', { ...other, state: 'closed', merged: true, mergeCommitSha: SHA }))
+        expect(await merged.json()).toMatchObject({ fixed_issues: [], updated_issues: [fixed.id] })
+        expect(await getIssue(request, fixed.id)).toMatchObject({ status: { name: 'Closed' }, done_ratio: 0 })
+      } finally {
+        await setPluginSettings(page, { apply_fix_keywords: true })
+      }
+    })
+  })
+
   test('waits with the merge status for other open pull requests', async ({ page, request }) => {
     await withStatuses(page, {}, async () => {
       const issue = await createIssue(request)

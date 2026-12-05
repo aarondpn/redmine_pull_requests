@@ -86,12 +86,12 @@ module RedminePullRequests
       end
     end
 
-    # Issues whose status is up to their fixing keyword when the pull request
-    # is merged, not to the "Status on merge" setting
+    # Issues whose fixing keyword sets a status when the pull request is
+    # merged: they keep it, "Status on merge" is not for them
     def keyword_issues(issues, refs)
       return [] unless @event.merge && RedminePullRequests.setting?('apply_fix_keywords')
 
-      issues.select { |issue| refs[issue.id] && fix_rule(issue, refs[issue.id]) }
+      issues.select { |issue| refs[issue.id] && fix_rule(issue, refs[issue.id]).try(:[], 'status_id').present? }
     end
 
     def referenced_issues(ids)
