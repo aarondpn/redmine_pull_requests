@@ -158,6 +158,9 @@ test.describe('status sync', () => {
       const merged = await sendWebhook(request, pullRequestPayload('closed', { ...options, state: 'closed', merged: true, mergeCommitSha: SHA }))
       expect(await merged.json()).toMatchObject({ fixed_issues: [fixed.id], updated_issues: [referenced.id, fixed.id] })
       for (const issue of [referenced, fixed]) expect((await getIssue(request, issue.id)).status.name).toBe('Closed')
+      // a late "opened" delivery doesn't move the issues back
+      await sendWebhook(request, pullRequestPayload('opened', options))
+      for (const issue of [referenced, fixed]) expect((await getIssue(request, issue.id)).status.name).toBe('Closed')
       expect((await getJournals(request, fixed.id)).map((journal) => journal.notes)).toEqual([
         `acme/web#${number} is ready for review: https://github.com/acme/web/pull/${number}`,
         `Applied in pull request acme/web#${number}.`,
