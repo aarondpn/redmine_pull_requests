@@ -225,6 +225,27 @@ test.describe('status sync', () => {
     })
   })
 
+  test('waits with the merge status for other open pull requests', async ({ page, request }) => {
+    await withStatuses(page, {}, async () => {
+      const issue = await createIssue(request)
+      const status = async () => (await getIssue(request, issue.id)).status.name
+      const first = { number: uniqueNumber(), title: 'First part', body: `refs #${issue.id}` }
+      const second = { number: uniqueNumber(), title: 'Second part', body: `refs #${issue.id}` }
+      const other = { number: uniqueNumber(), title: 'Something else', body: `See also #${issue.id}` }
+      for (const options of [first, second, other]) await sendWebhook(request, pullRequestPayload('opened', options))
+      expect(await status()).toBe('Feedback')
+
+      const merge = (options) => sendWebhook(request, pullRequestPayload('closed', { ...options, state: 'closed', merged: true, mergeCommitSha: SHA }))
+      // the second pull request is still open
+      expect(await (await merge(first)).json()).toMatchObject({ updated_issues: [issue.id] })
+      expect(await status()).toBe('Feedback')
+      expect((await notes(request, issue)).at(-1)).toBe(`acme/web#${first.number} was merged into main (01234567).`)
+      // the third one is open too, but only mentions the issue
+      await merge(second)
+      expect(await status()).toBe('Closed')
+    })
+  })
+
   test('only notes closed issues', async ({ page, request }) => {
     await withStatuses(page, {}, async () => {
       // the workflow would allow Closed => Feedback

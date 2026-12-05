@@ -102,10 +102,11 @@ module RedminePullRequests
     # The status changes for issues the pull request works on, not for those
     # it only mentions. A closed issue stays closed, like with fixing keywords.
     # When the pull request is merged, an issue with a fixing keyword is left
-    # to the keyword.
+    # to the keyword, and an issue that another open pull request works on
+    # waits for that one.
     def change_status?(issue, user)
       return false unless status && issue.status_id != status.id && !issue.closed? && works_on?(issue)
-      return false if @activity.type == 'merged' && @keyword_issue_ids.include?(issue.id)
+      return false if @activity.type == 'merged' && (@keyword_issue_ids.include?(issue.id) || open_work?(issue))
 
       issue.new_statuses_allowed_to(user).include?(status)
     end
@@ -114,6 +115,12 @@ module RedminePullRequests
     # name, or was linked by hand
     def works_on?(issue)
       @pull_request.issue_pull_requests.where(issue_id: issue.id, mention: false).exists?
+    end
+
+    # Another pull request that works on the issue is still open
+    def open_work?(issue)
+      PullRequest.where(state: 'open').where.not(id: @pull_request.id).joins(:issue_pull_requests).
+        where(issue_pull_requests: { issue_id: issue.id, mention: false }).exists?
     end
 
     def note
