@@ -162,7 +162,9 @@ test.describe('status sync', () => {
 
       // the merge status applies, but the issue with a fixing keyword follows the keyword (Resolved)
       const merged = await sendWebhook(request, pullRequestPayload('closed', { ...options, state: 'closed', merged: true, mergeCommitSha: SHA }))
-      expect(await merged.json()).toMatchObject({ fixed_issues: [fixed.id], updated_issues: [referenced.id, fixed.id] })
+      const result = await merged.json()
+      expect(result.fixed_issues).toEqual([fixed.id])
+      expect(result.updated_issues.sort()).toEqual([referenced.id, fixed.id].sort())
       const statuses = async () => Promise.all([referenced, fixed].map(async (issue) => (await getIssue(request, issue.id)).status.name))
       expect(await statuses()).toEqual(['Closed', 'Resolved'])
       // a late "opened" delivery doesn't move the issues back

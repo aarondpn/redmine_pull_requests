@@ -30,7 +30,13 @@ Setting.plugin_redmine_pull_requests = Setting.plugin_redmine_pull_requests.merg
   'github_webhook_secret' => 'e2e-webhook-secret',
   'gitlab_api_url' => 'http://mock-api:4010/api/v4',
   'gitlab_token' => 'e2e-gitlab-token',
-  'gitlab_webhook_secret' => 'e2e-gitlab-secret'
+  'gitlab_webhook_secret' => 'e2e-gitlab-secret',
+  # what an interrupted test may have left behind
+  'apply_fix_keywords' => '1',
+  'issue_notes' => '0',
+  'bot_user_id' => '',
+  'ready_status_id' => '',
+  'merged_status_id' => ''
 )
 
 Role.find_by!(name: 'Manager').tap { |r| r.add_permission!(:view_pull_requests, :manage_pull_requests, :manage_pull_request_settings) }
