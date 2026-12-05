@@ -122,7 +122,8 @@ module RedminePullRequests
     def self.activity(payload, attributes)
       data = payload['object_attributes']
       action = data['action']
-      updated_at = data['updated_at']
+      # tells repeated activities apart (a second close after a reopen)
+      updated_at = data['updated_at'].presence || data.dig('last_commit', 'id')
       if (%w(open reopen).include?(action) && !attributes[:draft]) || (action == 'update' && marked_ready?(payload))
         Activity.new(type: 'ready', key: "ready:#{updated_at}")
       elsif action == 'approval'

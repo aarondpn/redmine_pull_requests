@@ -137,7 +137,7 @@ export function mergeRequestPayload(action, { project = 'acme/platform/web', iid
   }
 }
 
-export function pullRequestPayload(action, { repo = 'acme/web', number, title, body = '', branch = 'feature/x', merged = false, state = 'open', draft = false, mergeCommitSha } = {}) {
+export function pullRequestPayload(action, { repo = 'acme/web', number, title, body = '', branch = 'feature/x', base = 'main', merged = false, state = 'open', draft = false, mergeCommitSha } = {}) {
   const now = new Date().toISOString()
   return {
     action,
@@ -159,7 +159,7 @@ export function pullRequestPayload(action, { repo = 'acme/web', number, title, b
       ...(mergeCommitSha ? { merge_commit_sha: mergeCommitSha } : {}),
       closed_at: state === 'closed' ? now : null,
       head: { ref: branch, sha: `${repo.replace('/', '-')}-${number}-sha` },
-      base: { ref: 'main', repo: { full_name: repo } },
+      base: { ref: base, repo: { full_name: repo } },
       commits: 2,
       additions: 25,
       deletions: 4,

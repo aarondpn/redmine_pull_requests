@@ -3,7 +3,8 @@
 module RedminePullRequests
   # Adds a history note for a pull request Activity to the linked issues
   # ("History notes" setting), written by the bot user. Each activity updates
-  # the issues once, redelivered webhooks are ignored.
+  # each issue once: redelivered webhooks are ignored, but an issue that could
+  # not be updated is tried again on the next delivery.
   class IssueUpdater
     include Redmine::I18n
 
@@ -18,24 +19,29 @@ module RedminePullRequests
     # Returns the updated issues
     def update
       return [] unless @activity && enabled?
+      # a late "opened" delivery for a pull request that is already merged or closed
+      return [] if @activity.type == 'ready' && !@pull_request.open?
 
       issues = RedminePullRequests.allowed_issues(@pull_request.issue_pull_requests.pluck(:issue_id),
                                                   @pull_request.provider, @pull_request.repository)
-      return [] if issues.empty?
-
-      # The activity is recorded together with the updates, so a redelivery
-      # can try again if they fail. A concurrent delivery of the same activity
-      # waits for this transaction and then finds the activity recorded.
-      PullRequestActivity.transaction do
-        if PullRequestActivity.claim(@pull_request, @activity.key)
-          issues.select { |issue| update_issue(issue) }
-        else
-          []
-        end
-      end
+      issues.select { |issue| update_once(issue) }
     end
 
     private
+
+    # The activity is recorded per issue together with its update, so a failed
+    # update is rolled back with it. A concurrent delivery of the same activity
+    # waits for this transaction and then finds the activity recorded.
+    def update_once(issue)
+      updated = false
+      PullRequestActivity.transaction(requires_new: true) do
+        if PullRequestActivity.claim(@pull_request, "#{@activity.key}:#{issue.id}")
+          updated = update_issue(issue)
+          raise ActiveRecord::Rollback unless updated
+        end
+      end
+      updated
+    end
 
     def enabled?
       RedminePullRequests.setting?('issue_notes')
@@ -67,8 +73,9 @@ module RedminePullRequests
 
     def note
       text = ll(Setting.default_language, :"text_pull_request_note_#{@activity.type}",
-                reference: @pull_request.reference, url: @pull_request.url, user: @activity.user.presence || '?',
-                branch: @pull_request.base_ref, sha: @activity.sha.to_s.first(8))
+                reference: @pull_request.reference, url: @pull_request.url,
+                user: escape_macros(@activity.user.presence || '?'), branch: escape_macros(@pull_request.base_ref),
+                sha: @activity.sha.to_s.first(8))
       body = quote(@activity.body)
       body ? "#{text}\n\n#{body}" : text
     end
@@ -79,8 +86,13 @@ module RedminePullRequests
       return if body.empty?
 
       body = "#{body.first(BODY_LIMIT).rstrip}…" if body.length > BODY_LIMIT
-      # "!{{" escapes a macro, also the last two braces of "{{{macro}}}"
-      body.gsub(/\{\{(?=\w)/, '!{{').lines.map { |line| "> #{line.rstrip}" }.join("\n")
+      escape_macros(body).lines.map { |line| "> #{line.rstrip}" }.join("\n")
+    end
+
+    # Text from GitHub or GitLab doesn't run Redmine macros: "!{{" escapes
+    # one, also the last two braces of "{{{macro}}}"
+    def escape_macros(text)
+      text.to_s.gsub(/\{\{(?=\w)/, '!{{')
     end
   end
 end

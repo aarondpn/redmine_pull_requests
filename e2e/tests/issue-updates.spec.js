@@ -62,16 +62,19 @@ test.describe('history notes', () => {
       await review(changes)
       await review({ id: number * 10 + 3, state: 'approved' })
 
-      const merged = pullRequestPayload('closed', { ...options, state: 'closed', merged: true, mergeCommitSha: SHA })
+      // branch names don't run macros either
+      const merged = pullRequestPayload('closed', { ...options, base: 'release/{{toc}}', state: 'closed', merged: true, mergeCommitSha: SHA })
       await sendWebhook(request, merged)
       await sendWebhook(request, merged)
+      // a late "opened" delivery doesn't make the merged pull request ready again
+      await sendWebhook(request, pullRequestPayload('opened', options))
 
       const journals = await getJournals(request, issue.id)
       expect(journals.map((journal) => journal.notes)).toEqual([
         `${reference} is ready for review: https://github.com/acme/web/pull/${number}`,
         `sidney requested changes on ${reference}.\n\n> Please rename {!{{toc}}}\n> ${'x'.repeat(300 - 24)}…`,
         `monalisa approved ${reference}.`,
-        `${reference} was merged into main (01234567).`,
+        `${reference} was merged into release/!{{toc}} (01234567).`,
       ])
       for (const journal of journals) expect(journal.user.name).toBe('Robo Tester')
     })
