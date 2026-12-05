@@ -74,25 +74,26 @@ module RedminePullRequests
     def note
       text = ll(Setting.default_language, :"text_pull_request_note_#{@activity.type}",
                 reference: @pull_request.reference, url: @pull_request.url,
-                user: escape_macros(@activity.user.presence || '?'), branch: escape_macros(@pull_request.base_ref),
+                user: escape(@activity.user.presence || '?'), branch: escape(@pull_request.base_ref),
                 sha: @activity.sha.to_s.first(8))
       body = quote(@activity.body)
       body ? "#{text}\n\n#{body}" : text
     end
 
-    # The start of the review text as a quote, Redmine macros are not run
+    # The start of the review text as a quote
     def quote(body)
       body = body.to_s.strip
       return if body.empty?
 
       body = "#{body.first(BODY_LIMIT).rstrip}…" if body.length > BODY_LIMIT
-      escape_macros(body).lines.map { |line| "> #{line.rstrip}" }.join("\n")
+      escape(body).lines.map { |line| "> #{line.rstrip}" }.join("\n")
     end
 
-    # Text from GitHub or GitLab doesn't run Redmine macros: "!{{" escapes
-    # one, also the last two braces of "{{{macro}}}"
-    def escape_macros(text)
-      text.to_s.gsub(/\{\{(?=\w)/, '!{{')
+    # Text from GitHub or GitLab doesn't run Redmine macros ("!{{" escapes
+    # one, also the last two braces of "{{{macro}}}") and doesn't mention
+    # Redmine users: after a zero width space Redmine reads no login
+    def escape(text)
+      text.to_s.gsub(/\{\{(?=\w)/, '!{{').gsub(/(?<!\w)@(?=[\w.@-])/, "@\u200B")
     end
   end
 end

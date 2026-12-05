@@ -56,7 +56,8 @@ test.describe('history notes', () => {
 
       const review = (attributes) => sendWebhook(request, reviewPayload('submitted', { number, ...attributes }), { event: 'pull_request_review' })
       await review({ id: number * 10 + 1, state: 'commented', body: 'Looks fine' })
-      const longText = `Please rename {{{toc}}}\n${'x'.repeat(400)}`
+      // macros and mentions in the review text are not for Redmine
+      const longText = `Please rename {{{toc}}}, @admin\n${'x'.repeat(400)}`
       const changes = { id: number * 10 + 2, state: 'changes_requested', body: longText, user: 'sidney' }
       expect(await (await review(changes)).json()).toEqual({ status: 'queued', pull_requests: [reference] })
       await review(changes)
@@ -72,7 +73,7 @@ test.describe('history notes', () => {
       const journals = await getJournals(request, issue.id)
       expect(journals.map((journal) => journal.notes)).toEqual([
         `${reference} is ready for review: https://github.com/acme/web/pull/${number}`,
-        `sidney requested changes on ${reference}.\n\n> Please rename {!{{toc}}}\n> ${'x'.repeat(300 - 24)}…`,
+        `sidney requested changes on ${reference}.\n\n> Please rename {!{{toc}}}, @\u200Badmin\n> ${'x'.repeat(300 - 32)}…`,
         `monalisa approved ${reference}.`,
         `${reference} was merged into release/!{{toc}} (01234567).`,
       ])
