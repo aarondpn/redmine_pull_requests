@@ -29,6 +29,12 @@ module RedminePullRequests
     settings[name].to_s == '1'
   end
 
+  # Author of the journals the plugin writes, Anonymous if not set (or no
+  # longer active)
+  def self.bot_user
+    User.active.find_by(id: settings['bot_user_id'].presence) || User.anonymous
+  end
+
   def self.client_class(provider)
     { 'github' => GithubClient, 'gitlab' => GitlabClient }.fetch(provider.to_s)
   end

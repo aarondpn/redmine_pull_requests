@@ -95,6 +95,9 @@ ja:
   text_pull_request_link_bare_refs: "無効の場合、キーワード付きの参照(%{keywords})のみが関連付けられます。"
   text_pull_request_link_branch_refs: "例: 123-login-page、feature/123-login-page、issue-123"
   text_pull_request_apply_fix_keywords: "「fixes #123」のように参照しているプルリクエストがマージされると、コミットと同様にチケットが更新されます。「管理 » 設定 » リポジトリ」の「%{link}」を参照してください。"
+  label_pull_request_settings_issue_updates: "チケットの更新"
+  setting_pull_request_bot_user: "ボットユーザー"
+  text_pull_request_bot_user: "プラグインによるチケット更新（修正用キーワードなど）の作成者。未設定の場合は匿名ユーザー。"
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: プルリクエスト設定の管理

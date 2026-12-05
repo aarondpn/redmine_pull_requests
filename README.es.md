@@ -104,6 +104,14 @@ GitHub y GitLab tienen cada uno su propia sección en la configuración del plug
 
 Los tokens y secretos guardados nunca se muestran y se filtran del log; deje un campo en blanco para conservar el valor o marque *Eliminar* para borrarlo. Con las variables de entorno no se guardan en la base de datos. Otras opciones: vincular referencias `#123` sin palabra clave (en caso contrario, solo `refs #123`, `fixes #123`), vincular por nombre de rama (`123-login`, `feature/123-login`, `issue-123`) y aplicar las palabras clave para la corrección de Redmine al fusionar.
 
+### Actualizaciones de peticiones
+
+Opcionales y desactivadas por defecto, en la sección *Actualizaciones de peticiones* de la configuración del plugin:
+
+| Opción | Descripción |
+| --- | --- |
+| Usuario bot | Autor de las entradas que escribe el plugin, por ejemplo por las palabras clave para la corrección. Anónimo si no se configura o está bloqueado. |
+
 ### Tokens de acceso
 
 El plugin solo lee de GitHub y GitLab.

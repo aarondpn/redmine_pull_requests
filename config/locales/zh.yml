@@ -95,6 +95,9 @@ zh:
   text_pull_request_link_bare_refs: "否则只关联带有关键字的引用（%{keywords}）。"
   text_pull_request_link_branch_refs: "例如 123-login-page、feature/123-login-page 或 issue-123"
   text_pull_request_apply_fix_keywords: "包含“fixes #123”这类引用的拉取请求被合并时，问题会像提交一样被更新。参见“管理 » 配置 » 版本库”中的“%{link}”。"
+  label_pull_request_settings_issue_updates: "问题更新"
+  setting_pull_request_bot_user: "机器人用户"
+  text_pull_request_bot_user: "插件更新问题（例如通过用于解决问题的关键字）时使用的作者。未设置时为匿名用户。"
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: 管理拉取请求配置

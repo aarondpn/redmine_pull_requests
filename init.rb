@@ -20,7 +20,8 @@ Redmine::Plugin.register :redmine_pull_requests do
              'gitlab_webhook_secret' => '',
              'link_bare_refs' => '1',
              'link_branch_refs' => '1',
-             'apply_fix_keywords' => '1'
+             'apply_fix_keywords' => '1',
+             'bot_user_id' => ''
            }
 
   project_module :pull_requests do
