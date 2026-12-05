@@ -71,4 +71,14 @@
     <%= check_box_tag 'settings[issue_notes]', '1', settings['issue_notes'].to_s == '1', id: 'settings_issue_notes' %>
     <em class="info"><%= l(:text_pull_request_issue_notes) %></em>
   </p>
+  <% %w(ready merged).each do |activity| %>
+  <p>
+    <%= label_tag "settings_#{activity}_status_id", l(:"setting_pull_request_#{activity}_status") %>
+    <%= select_tag "settings[#{activity}_status_id]",
+                   options_for_select([[l(:label_none), '']] + IssueStatus.sorted.map { |status| [status.name, status.id.to_s] },
+                                      settings["#{activity}_status_id"].to_s),
+                   id: "settings_#{activity}_status_id" %>
+    <em class="info"><%= l(:"text_pull_request_#{activity}_status") %></em>
+  </p>
+  <% end %>
 </fieldset>

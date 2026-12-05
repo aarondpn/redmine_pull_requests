@@ -117,6 +117,10 @@ pl:
   text_pull_request_note_changes_requested: "%{user} poprosił(a) o zmiany w %{reference}."
   text_pull_request_note_merged: "%{reference} został scalony z %{branch} (%{sha})."
   text_pull_request_note_closed: "%{reference} został zamknięty bez scalenia."
+  setting_pull_request_ready_status: "Status po gotowości do przeglądu"
+  setting_pull_request_merged_status: "Status po scaleniu"
+  text_pull_request_ready_status: "Ustawiany w powiązanych zagadnieniach, gdy pull request zostanie otwarty (nie jako szkic), ponownie otwarty lub oznaczony jako gotowy do przeglądu. Tylko jeśli przepływ pracy pozwala użytkownikowi-botowi zmienić zagadnienie na ten status, w przeciwnym razie status się nie zmienia."
+  text_pull_request_merged_status: "Ustawiany w powiązanych zagadnieniach, gdy pull request zostanie scalony, po słowach zmieniających status. Tylko jeśli przepływ pracy pozwala użytkownikowi-botowi zmienić zagadnienie na ten status, w przeciwnym razie status się nie zmienia."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Zarządzanie ustawieniami pull requestów
