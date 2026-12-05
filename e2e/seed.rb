@@ -95,5 +95,11 @@ end
 end
 # the workflow of the Developer role decides which status changes the bot user may make
 Member.create!(project: acme, principal: bot, roles: [Role.find_by!(name: 'Developer')]) unless Member.exists?(project: acme, user: bot)
+# Developers may reopen issues, so the tests show that the plugin doesn't
+Tracker.all.each do |tracker|
+  WorkflowTransition.find_or_create_by!(tracker: tracker, role: Role.find_by!(name: 'Developer'),
+                                        old_status: IssueStatus.find_by!(name: 'Closed'),
+                                        new_status: IssueStatus.find_by!(name: 'Feedback'))
+end
 
 puts 'seeded'

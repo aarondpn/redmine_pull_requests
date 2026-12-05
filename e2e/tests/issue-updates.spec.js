@@ -131,10 +131,11 @@ test.describe('history notes', () => {
 
 test.describe('status sync', () => {
   // The bot user is a Developer in acme: its workflow allows New, In Progress,
-  // Resolved and Feedback => In Progress, Resolved, Feedback and Closed
-  async function withStatuses(page, { notes = true } = {}, callback) {
+  // Resolved and Feedback => In Progress, Resolved, Feedback and Closed, and
+  // Closed => Feedback
+  async function withStatuses(page, { notes = true, ready = 'Feedback' } = {}, callback) {
     await login(page, USERS.admin)
-    await setPluginSettings(page, { issue_notes: notes, bot_user_id: 'Robo Tester', ready_status_id: 'Feedback', merged_status_id: 'Closed' })
+    await setPluginSettings(page, { issue_notes: notes, bot_user_id: 'Robo Tester', ready_status_id: ready, merged_status_id: 'Closed' })
     try {
       await callback()
     } finally {
@@ -175,13 +176,27 @@ test.describe('status sync', () => {
   })
 
   test('only notes the issue when the workflow does not allow the status', async ({ page, request }) => {
-    await withStatuses(page, {}, async () => {
-      const issue = await createIssue(request, { status: 'Rejected' })
+    // no transition of the Developer role leads to New
+    await withStatuses(page, { ready: 'New' }, async () => {
+      const issue = await createIssue(request, { status: 'In Progress' })
       const iid = uniqueNumber()
-      await sendGitlabWebhook(request, mergeRequestPayload('open', { iid, title: 'Rejected', description: `refs #${issue.id}` }))
-      expect((await getIssue(request, issue.id)).status.name).toBe('Rejected')
+      await sendGitlabWebhook(request, mergeRequestPayload('open', { iid, title: 'In progress', description: `refs #${issue.id}` }))
+      expect((await getIssue(request, issue.id)).status.name).toBe('In Progress')
       const journal = (await getJournals(request, issue.id)).at(-1)
       expect(journal.notes).toBe(`acme/platform/web!${iid} is ready for review: https://gitlab.com/acme/platform/web/-/merge_requests/${iid}`)
+      expect(statusChange(journal)).toBeUndefined()
+    })
+  })
+
+  test('only notes closed issues', async ({ page, request }) => {
+    await withStatuses(page, {}, async () => {
+      // the workflow would allow Closed => Feedback
+      const issue = await createIssue(request, { status: 'Closed' })
+      const number = uniqueNumber()
+      await sendWebhook(request, pullRequestPayload('opened', { number, title: 'Follow-up', body: `refs #${issue.id}` }))
+      expect((await getIssue(request, issue.id)).status.name).toBe('Closed')
+      const journal = (await getJournals(request, issue.id)).at(-1)
+      expect(journal.notes).toBe(`acme/web#${number} is ready for review: https://github.com/acme/web/pull/${number}`)
       expect(statusChange(journal)).toBeUndefined()
     })
   })

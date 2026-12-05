@@ -83,9 +83,7 @@ module RedminePullRequests
     def change_issue(issue)
       user = RedminePullRequests.bot_user
       issue.init_journal(user, notes? ? note : nil)
-      if status && issue.status_id != status.id && issue.new_statuses_allowed_to(user).include?(status)
-        issue.status = status
-      end
+      issue.status = status if change_status?(issue, user)
       return false unless issue.status_id_changed? || notes?
       return true if issue.save
 
@@ -96,6 +94,13 @@ module RedminePullRequests
       issue.reload
       issue.init_journal(user, note)
       issue.save
+    end
+
+    # A closed issue stays closed, like with fixing keywords
+    def change_status?(issue, user)
+      return false unless status && issue.status_id != status.id && !issue.closed?
+
+      issue.new_statuses_allowed_to(user).include?(status)
     end
 
     def note
