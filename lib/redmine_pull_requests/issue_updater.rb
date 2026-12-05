@@ -21,9 +21,18 @@ module RedminePullRequests
 
       issues = RedminePullRequests.allowed_issues(@pull_request.issue_pull_requests.pluck(:issue_id),
                                                   @pull_request.provider, @pull_request.repository)
-      return [] if issues.empty? || !PullRequestActivity.claim(@pull_request, @activity.key)
+      return [] if issues.empty?
 
-      issues.select { |issue| update_issue(issue) }
+      # The activity is recorded together with the updates, so a redelivery
+      # can try again if they fail. A concurrent delivery of the same activity
+      # waits for this transaction and then finds the activity recorded.
+      PullRequestActivity.transaction do
+        if PullRequestActivity.claim(@pull_request, @activity.key)
+          issues.select { |issue| update_issue(issue) }
+        else
+          []
+        end
+      end
     end
 
     private
@@ -32,15 +41,28 @@ module RedminePullRequests
       RedminePullRequests.setting?('issue_notes')
     end
 
+    # Returns true if the issue was updated. Tries again once if the issue
+    # was changed at the same time.
     def update_issue(issue)
-      issue.reload
+      attempts = 0
+      begin
+        issue.reload
+        change_issue(issue)
+      rescue ActiveRecord::StaleObjectError
+        attempts += 1
+        retry if attempts == 1
+        Rails.logger.warn("Issue ##{issue.id} was changed concurrently, not updated for #{@pull_request.reference}")
+        false
+      end
+    rescue ActiveRecord::RecordNotFound # deleted in the meantime
+      false
+    end
+
+    def change_issue(issue)
       issue.init_journal(RedminePullRequests.bot_user, note)
       issue.save.tap do |saved|
         Rails.logger.warn("Issue ##{issue.id} could not be updated for #{@pull_request.reference}: #{issue.errors.full_messages}") unless saved
       end
-    rescue ActiveRecord::StaleObjectError
-      Rails.logger.warn("Issue ##{issue.id} was changed concurrently, not updated for #{@pull_request.reference}")
-      false
     end
 
     def note
@@ -57,7 +79,8 @@ module RedminePullRequests
       return if body.empty?
 
       body = "#{body.first(BODY_LIMIT).rstrip}…" if body.length > BODY_LIMIT
-      body.gsub('{{', '!{{').lines.map { |line| "> #{line.rstrip}" }.join("\n")
+      # "!{{" escapes a macro, also the last two braces of "{{{macro}}}"
+      body.gsub(/\{\{(?=\w)/, '!{{').lines.map { |line| "> #{line.rstrip}" }.join("\n")
     end
   end
 end
