@@ -98,6 +98,13 @@ ja:
   label_pull_request_settings_issue_updates: "チケットの更新"
   setting_pull_request_bot_user: "ボットユーザー"
   text_pull_request_bot_user: "プラグインによるチケット更新（修正用キーワードなど）の作成者。未設定の場合は匿名ユーザー。"
+  setting_pull_request_issue_notes: "履歴への注記"
+  text_pull_request_issue_notes: "プルリクエストが作成またはレビュー可能になったとき、承認されたとき、変更をリクエストされたとき、マージされたとき、マージされずにクローズされたときに、関連付けられたチケットに注記を追加します。承認と変更リクエストには GitHub の Webhook イベント「Pull request reviews」が必要です。GitLab が送信するのは承認のみです。"
+  text_pull_request_note_ready: "%{reference} のレビュー準備ができました: %{url}"
+  text_pull_request_note_approved: "%{user} が %{reference} を承認しました。"
+  text_pull_request_note_changes_requested: "%{user} が %{reference} に変更をリクエストしました。"
+  text_pull_request_note_merged: "%{reference} が %{branch} にマージされました (%{sha})。"
+  text_pull_request_note_closed: "%{reference} はマージされずにクローズされました。"
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: プルリクエスト設定の管理

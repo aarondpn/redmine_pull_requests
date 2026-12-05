@@ -111,6 +111,7 @@ Optional, off by default, in the *Issue updates* section of the plugin settings:
 | Setting | Description |
 | --- | --- |
 | Bot user | Author of the journals the plugin writes, e.g. for fixing keywords. Anonymous if not set or locked. |
+| History notes | A note on the linked issues when a pull request is opened or ready for review, approved, gets changes requested (with the start of the review), merged (target branch and commit) or closed without merging. Once per event, also when a webhook is redelivered. Approvals and change requests need the GitHub event *Pull request reviews*; GitLab only sends approvals. |
 
 ### Access tokens
 

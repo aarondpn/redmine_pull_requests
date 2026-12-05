@@ -110,6 +110,13 @@ ru:
   label_pull_request_settings_issue_updates: "Обновления задач"
   setting_pull_request_bot_user: "Пользователь-бот"
   text_pull_request_bot_user: "Автор изменений задач, вносимых плагином, например по ключевым словам изменения статуса. Если не задан — Аноним."
+  setting_pull_request_issue_notes: "Комментарии в истории"
+  text_pull_request_issue_notes: "Добавляет комментарий к связанным задачам, когда запрос на слияние открыт или готов к ревью, одобрен, по нему запрошены изменения, он слит или закрыт без слияния. Для одобрений и запросов изменений нужно событие вебхука GitHub «Pull request reviews»; GitLab отправляет только одобрения."
+  text_pull_request_note_ready: "%{reference} готов к ревью: %{url}"
+  text_pull_request_note_approved: "%{user} одобрил(а) %{reference}."
+  text_pull_request_note_changes_requested: "%{user} запросил(а) изменения в %{reference}."
+  text_pull_request_note_merged: "%{reference} слит в %{branch} (%{sha})."
+  text_pull_request_note_closed: "%{reference} закрыт без слияния."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Управление настройками запросов на слияние

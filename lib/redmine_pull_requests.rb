@@ -35,6 +35,18 @@ module RedminePullRequests
     User.active.find_by(id: settings['bot_user_id'].presence) || User.anonymous
   end
 
+  # Issues of active projects with the module enabled that allow the
+  # repository (Project settings » Pull requests)
+  def self.allowed_issues(ids, provider, repository)
+    return [] if ids.empty?
+
+    issues = Issue.joins(:project).where(id: ids).
+      where(projects: { status: Project::STATUS_ACTIVE }).
+      where(project_id: EnabledModule.where(name: 'pull_requests').select(:project_id)).to_a
+    allowed = PullRequestProjectSetting.allowed_project_ids(issues.map(&:project_id).uniq, provider, repository)
+    issues.select { |issue| allowed.include?(issue.project_id) }
+  end
+
   def self.client_class(provider)
     { 'github' => GithubClient, 'gitlab' => GitlabClient }.fetch(provider.to_s)
   end

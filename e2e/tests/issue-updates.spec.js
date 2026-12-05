@@ -1,0 +1,122 @@
+import { test, expect } from '@playwright/test'
+import {
+  USERS, createIssue, getJournals, login, mergeRequestPayload, pullRequestPayload, resetMockApi, reviewPayload,
+  sendGitlabWebhook, sendWebhook, setPluginSettings, uniqueNumber,
+} from './helpers.js'
+
+const SHA = '0123456789abcdef0123456789abcdef01234567'
+
+test.beforeEach(async ({ request }) => {
+  await resetMockApi(request)
+})
+
+async function notes(request, issue) {
+  return (await getJournals(request, issue.id)).map((journal) => journal.notes)
+}
+
+// Turns history notes on for the test, written by the bot user
+async function withHistoryNotes(page, callback) {
+  await login(page, USERS.admin)
+  await setPluginSettings(page, { issue_notes: true, bot_user_id: 'Robo Tester' })
+  try {
+    await callback()
+  } finally {
+    await setPluginSettings(page, { issue_notes: false, bot_user_id: 'Anonymous' })
+  }
+}
+
+test.describe('history notes', () => {
+  test('are off by default', async ({ request }) => {
+    const issue = await createIssue(request)
+    const number = uniqueNumber()
+    const options = { number, title: 'Quiet', body: `refs #${issue.id}` }
+    await sendWebhook(request, pullRequestPayload('opened', options))
+    await sendWebhook(request, reviewPayload('submitted', { number, id: number, state: 'approved' }), { event: 'pull_request_review' })
+    const merged = await sendWebhook(request, pullRequestPayload('closed', { ...options, state: 'closed', merged: true, mergeCommitSha: SHA }))
+    expect(await merged.json()).toMatchObject({ status: 'processed', updated_issues: [] })
+    expect(await getJournals(request, issue.id)).toEqual([])
+  })
+
+  test('follow a GitHub pull request once per activity', async ({ page, request }) => {
+    await withHistoryNotes(page, async () => {
+      const issue = await createIssue(request)
+      const number = uniqueNumber()
+      const reference = `acme/web#${number}`
+      const options = { number, title: 'Login page', body: `refs #${issue.id}` }
+
+      // drafts are not ready for review yet
+      await sendWebhook(request, pullRequestPayload('opened', { ...options, draft: true }))
+      expect(await notes(request, issue)).toEqual([])
+
+      const ready = pullRequestPayload('ready_for_review', options)
+      const readyResponse = await sendWebhook(request, ready)
+      expect(await readyResponse.json()).toMatchObject({ status: 'processed', updated_issues: [issue.id] })
+      // a redelivery adds nothing
+      expect(await (await sendWebhook(request, ready)).json()).toMatchObject({ updated_issues: [] })
+
+      const review = (attributes) => sendWebhook(request, reviewPayload('submitted', { number, ...attributes }), { event: 'pull_request_review' })
+      await review({ id: number * 10 + 1, state: 'commented', body: 'Looks fine' })
+      const longText = `Please rename {{toc}}\n${'x'.repeat(400)}`
+      const changes = { id: number * 10 + 2, state: 'changes_requested', body: longText, user: 'sidney' }
+      expect(await (await review(changes)).json()).toEqual({ status: 'queued', pull_requests: [reference] })
+      await review(changes)
+      await review({ id: number * 10 + 3, state: 'approved' })
+
+      const merged = pullRequestPayload('closed', { ...options, state: 'closed', merged: true, mergeCommitSha: SHA })
+      await sendWebhook(request, merged)
+      await sendWebhook(request, merged)
+
+      const journals = await getJournals(request, issue.id)
+      expect(journals.map((journal) => journal.notes)).toEqual([
+        `${reference} is ready for review: https://github.com/acme/web/pull/${number}`,
+        `sidney requested changes on ${reference}.\n\n> Please rename !{{toc}}\n> ${'x'.repeat(300 - 22)}…`,
+        `monalisa approved ${reference}.`,
+        `${reference} was merged into main (01234567).`,
+      ])
+      for (const journal of journals) expect(journal.user.name).toBe('Robo Tester')
+    })
+  })
+
+  test('note GitHub pull requests closed without merging', async ({ page, request }) => {
+    await withHistoryNotes(page, async () => {
+      const issue = await createIssue(request)
+      const number = uniqueNumber()
+      const options = { number, title: 'Abandoned', body: `refs #${issue.id}` }
+      await sendWebhook(request, pullRequestPayload('opened', options))
+      await sendWebhook(request, pullRequestPayload('closed', { ...options, state: 'closed' }))
+      expect(await notes(request, issue)).toEqual([
+        `acme/web#${number} is ready for review: https://github.com/acme/web/pull/${number}`,
+        `acme/web#${number} was closed without merging.`,
+      ])
+    })
+  })
+
+  test('follow a GitLab merge request', async ({ page, request }) => {
+    await withHistoryNotes(page, async () => {
+      const issue = await createIssue(request)
+      const merged = await createIssue(request)
+      const iid = uniqueNumber()
+      const reference = `acme/platform/web!${iid}`
+      const options = { iid, title: 'Pipeline cache', description: `refs #${issue.id}` }
+
+      await sendGitlabWebhook(request, mergeRequestPayload('open', { ...options, draft: true }))
+      const ready = mergeRequestPayload('update', { ...options, changes: { draft: { previous: true, current: false } } })
+      expect(await (await sendGitlabWebhook(request, ready)).json()).toMatchObject({ updated_issues: [issue.id] })
+      await sendGitlabWebhook(request, ready)
+      await sendGitlabWebhook(request, mergeRequestPayload('approval', { ...options, user: 'sidney' }))
+      await sendGitlabWebhook(request, mergeRequestPayload('approved', { ...options, user: 'sidney' }))
+      await sendGitlabWebhook(request, mergeRequestPayload('close', { ...options, state: 'closed' }))
+      expect(await notes(request, issue)).toEqual([
+        `${reference} is ready for review: https://gitlab.com/acme/platform/web/-/merge_requests/${iid}`,
+        `sidney approved ${reference}.`,
+        `${reference} was closed without merging.`,
+      ])
+
+      const mergedIid = uniqueNumber()
+      const mergedOptions = { iid: mergedIid, title: 'Merged', description: `refs #${merged.id}` }
+      await sendGitlabWebhook(request, mergeRequestPayload('open', mergedOptions))
+      await sendGitlabWebhook(request, mergeRequestPayload('merge', { ...mergedOptions, state: 'merged', mergeCommitSha: SHA }))
+      expect((await notes(request, merged)).at(-1)).toBe(`acme/platform/web!${mergedIid} was merged into main (01234567).`)
+    })
+  })
+})

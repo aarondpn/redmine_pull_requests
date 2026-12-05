@@ -110,6 +110,13 @@ pl:
   label_pull_request_settings_issue_updates: "Aktualizacje zagadnień"
   setting_pull_request_bot_user: "Użytkownik-bot"
   text_pull_request_bot_user: "Autor aktualizacji zagadnień wprowadzanych przez wtyczkę, np. przez słowa zmieniające status. Jeśli nie ustawiono: Anonimowy."
+  setting_pull_request_issue_notes: "Notatki w historii"
+  text_pull_request_issue_notes: "Dodaje notatkę do powiązanych zagadnień, gdy pull request zostanie otwarty lub jest gotowy do przeglądu, zostanie zatwierdzony, ktoś poprosi o zmiany, zostanie scalony lub zamknięty bez scalenia. Zatwierdzenia i prośby o zmiany wymagają zdarzenia webhooka GitHuba „Pull request reviews”; GitLab wysyła tylko zatwierdzenia."
+  text_pull_request_note_ready: "%{reference} jest gotowy do przeglądu: %{url}"
+  text_pull_request_note_approved: "%{user} zatwierdził(a) %{reference}."
+  text_pull_request_note_changes_requested: "%{user} poprosił(a) o zmiany w %{reference}."
+  text_pull_request_note_merged: "%{reference} został scalony z %{branch} (%{sha})."
+  text_pull_request_note_closed: "%{reference} został zamknięty bez scalenia."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Zarządzanie ustawieniami pull requestów
