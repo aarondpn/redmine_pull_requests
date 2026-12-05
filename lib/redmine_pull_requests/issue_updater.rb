@@ -32,34 +32,36 @@ module RedminePullRequests
     # The activity is recorded per issue together with its update, so a failed
     # update is rolled back with it. A concurrent delivery of the same activity
     # waits for this transaction and then finds the activity recorded.
+    # Tries again once if the issue was changed at the same time, in a new
+    # transaction: with REPEATABLE READ (the default of MySQL) the first one
+    # would read the outdated issue again.
     def update_once(issue)
-      updated = false
-      PullRequestActivity.transaction(requires_new: true) do
-        if PullRequestActivity.claim(@pull_request, "#{@activity.key}:#{issue.id}")
-          updated = update_issue(issue)
-          raise ActiveRecord::Rollback unless updated
-        end
-      end
-      updated
-    end
-
-    def enabled?
-      RedminePullRequests.setting?('issue_notes')
-    end
-
-    # Returns true if the issue was updated. Tries again once if the issue
-    # was changed at the same time.
-    def update_issue(issue)
       attempts = 0
       begin
-        issue.reload
-        change_issue(issue)
+        updated = false
+        PullRequestActivity.transaction(requires_new: true) do
+          if PullRequestActivity.claim(@pull_request, "#{@activity.key}:#{issue.id}")
+            updated = update_issue(issue)
+            raise ActiveRecord::Rollback unless updated
+          end
+        end
+        updated
       rescue ActiveRecord::StaleObjectError
         attempts += 1
         retry if attempts == 1
         Rails.logger.warn("Issue ##{issue.id} was changed concurrently, not updated for #{@pull_request.reference}")
         false
       end
+    end
+
+    def enabled?
+      RedminePullRequests.setting?('issue_notes')
+    end
+
+    # Returns true if the issue was updated
+    def update_issue(issue)
+      issue.reload
+      change_issue(issue)
     rescue ActiveRecord::RecordNotFound # deleted in the meantime
       false
     end
