@@ -105,6 +105,10 @@ ja:
   text_pull_request_note_changes_requested: "%{user} が %{reference} に変更をリクエストしました。"
   text_pull_request_note_merged: "%{reference} が %{branch} にマージされました (%{sha})。"
   text_pull_request_note_closed: "%{reference} はマージされずにクローズされました。"
+  setting_pull_request_ready_status: "レビュー可能時のステータス"
+  setting_pull_request_merged_status: "マージ時のステータス"
+  text_pull_request_ready_status: "プルリクエストが作成または再オープン(ドラフト以外)されたとき、あるいはレビュー可能に変更されたときに、キーワード付きまたはブランチ名で参照されているチケットと、手動で関連付けられたチケットに設定します。言及されているだけのチケット(キーワードなしの「#123」やチケットのURL)とクローズ済みのチケットのステータスは変わりません。ワークフローでこの変更が許可されているロールをプロジェクトで持つボットユーザーが必要です。"
+  text_pull_request_merged_status: "プルリクエストがマージされたときに、同じチケットに同じ条件で設定します。修正用キーワードでステータスが設定されるチケットには設定しません。チケットを参照している別のプルリクエストがオープンの間も設定せず、その最後の1件がマージまたはクローズされたときに設定します。"
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: プルリクエスト設定の管理

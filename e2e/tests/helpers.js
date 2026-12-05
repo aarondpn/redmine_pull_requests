@@ -44,13 +44,25 @@ export async function login(page, user = USERS.admin) {
   await expect(page).not.toHaveURL(/\/login/)
 }
 
-export async function createIssue(request, { project = 'acme', subject, description = '' } = {}) {
+export async function createIssue(request, { project = 'acme', subject, description = '', status } = {}) {
   const response = await request.post('/issues.json', {
     headers: { 'X-Redmine-API-Key': ADMIN_API_KEY },
     data: { issue: { project_id: project, subject: subject || `E2E issue ${Date.now()}`, description } },
   })
   expect(response.status()).toBe(201)
-  return (await response.json()).issue
+  const issue = (await response.json()).issue
+  if (status) await setIssueStatus(request, issue.id, status)
+  return issue
+}
+
+// Changes the status as admin (adds a journal)
+export async function setIssueStatus(request, id, status) {
+  const headers = { 'X-Redmine-API-Key': ADMIN_API_KEY }
+  const { issue_statuses: statuses } = await (await request.get('/issue_statuses.json', { headers })).json()
+  const found = statuses.find((s) => s.name === status)
+  if (!found) throw new Error(`no issue status named ${status}`)
+  const response = await request.put(`/issues/${id}.json`, { headers, data: { issue: { status_id: found.id } } })
+  expect(response.ok()).toBeTruthy()
 }
 
 export async function getIssue(request, id, params = {}) {
@@ -137,7 +149,7 @@ export function mergeRequestPayload(action, { project = 'acme/platform/web', iid
   }
 }
 
-export function pullRequestPayload(action, { repo = 'acme/web', number, title, body = '', branch = 'feature/x', base = 'main', merged = false, state = 'open', draft = false, mergeCommitSha } = {}) {
+export function pullRequestPayload(action, { repo = 'acme/web', number, title, body = '', branch = 'feature/x', base = 'main', merged = false, state = 'open', draft = false, mergeCommitSha, createdAt } = {}) {
   const now = new Date().toISOString()
   return {
     action,
@@ -153,7 +165,7 @@ export function pullRequestPayload(action, { repo = 'acme/web', number, title, b
       merged,
       user: { login: 'octocat', avatar_url: `${MOCK_API_URL}/avatars/octocat.svg` },
       merged_by: merged ? { login: 'monalisa' } : null,
-      created_at: now,
+      created_at: createdAt || now,
       updated_at: now,
       merged_at: merged ? now : null,
       ...(mergeCommitSha ? { merge_commit_sha: mergeCommitSha } : {}),

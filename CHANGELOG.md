@@ -4,6 +4,7 @@
 
 - Bot user setting: the user that authors the journals of the plugin (fixing keywords), instead of Anonymous
 - History notes setting: a note on the linked issues when a pull request is opened or ready for review, approved, gets changes requested, merged or closed without merging, once per event
+- Status settings for pull requests that are ready for review or merged ("Status when ready for review", "Status on merge"): set on the issues a pull request references with a keyword or in its branch name or was linked to by hand, when the workflow allows the bot user the change. Issues that are only mentioned and closed issues keep their status. Needs the plugin migrations; links made before count as references until the next webhook event of their pull request
 
 ## 1.1.1
 

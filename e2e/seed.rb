@@ -21,14 +21,22 @@ Setting.rest_api_enabled = '1'
 Setting.host_name = 'localhost:3000'
 Setting.default_language = 'en'
 closed = IssueStatus.find_by!(name: 'Resolved')
-Setting.commit_update_keywords = [{ 'keywords' => 'fixes,closes,resolves', 'status_id' => closed.id.to_s, 'done_ratio' => '100' }]
+Setting.commit_update_keywords = [{ 'keywords' => 'fixes,closes,resolves', 'status_id' => closed.id.to_s, 'done_ratio' => '100' },
+                                  # a rule that sets no status
+                                  { 'keywords' => 'progresses', 'done_ratio' => '50' }]
 Setting.plugin_redmine_pull_requests = Setting.plugin_redmine_pull_requests.merge(
   'github_api_url' => 'http://mock-api:4010',
   'github_token' => 'e2e-github-token',
   'github_webhook_secret' => 'e2e-webhook-secret',
   'gitlab_api_url' => 'http://mock-api:4010/api/v4',
   'gitlab_token' => 'e2e-gitlab-token',
-  'gitlab_webhook_secret' => 'e2e-gitlab-secret'
+  'gitlab_webhook_secret' => 'e2e-gitlab-secret',
+  # what an interrupted test may have left behind
+  'apply_fix_keywords' => '1',
+  'issue_notes' => '0',
+  'bot_user_id' => '',
+  'ready_status_id' => '',
+  'merged_status_id' => ''
 )
 
 Role.find_by!(name: 'Manager').tap { |r| r.add_permission!(:view_pull_requests, :manage_pull_requests, :manage_pull_request_settings) }
@@ -50,7 +58,7 @@ developer = user('dev', 'Dana')
 reporter = user('reporter', 'Remy')
 manager = user('manager', 'Mia')
 # author of the plugin's journals when set as bot user
-user('bot', 'Robo')
+bot = user('bot', 'Robo')
 # The tests look for English labels, a language set by hand or by an
 # interrupted screenshot run would break them
 [admin, developer, reporter, manager].each { |u| u.update_column(:language, '') }
@@ -92,6 +100,14 @@ end
 
     Member.create!(project: p, principal: u, roles: [Role.find_by!(name: role)])
   end
+end
+# the workflow of the Developer role decides which status changes the bot user may make
+Member.create!(project: acme, principal: bot, roles: [Role.find_by!(name: 'Developer')]) unless Member.exists?(project: acme, user: bot)
+# Developers may reopen issues, so the tests show that the plugin doesn't
+Tracker.all.each do |tracker|
+  WorkflowTransition.find_or_create_by!(tracker: tracker, role: Role.find_by!(name: 'Developer'),
+                                        old_status: IssueStatus.find_by!(name: 'Closed'),
+                                        new_status: IssueStatus.find_by!(name: 'Feedback'))
 end
 
 puts 'seeded'

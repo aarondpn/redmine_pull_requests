@@ -105,6 +105,10 @@ fr:
   text_pull_request_note_changes_requested: "%{user} a demandé des modifications sur %{reference}."
   text_pull_request_note_merged: "%{reference} a été fusionnée dans %{branch} (%{sha})."
   text_pull_request_note_closed: "%{reference} a été fermée sans fusion."
+  setting_pull_request_ready_status: "Statut quand prête pour la revue"
+  setting_pull_request_merged_status: "Statut lors de la fusion"
+  text_pull_request_ready_status: "Appliqué aux demandes qu'une pull request référence avec un mot-clé ou dans le nom de sa branche, ou auxquelles elle a été liée manuellement, quand elle est ouverte ou rouverte (pas en brouillon) ou marquée prête pour la revue. Les demandes seulement mentionnées (« #123 » sans mot-clé ou leur URL) et les demandes fermées gardent leur statut. Nécessite un utilisateur robot dont le rôle dans le projet peut faire ce changement selon le workflow."
+  text_pull_request_merged_status: "Appliqué aux mêmes demandes et dans les mêmes conditions quand une pull request est fusionnée. Pas aux demandes dont le statut est fixé par un mot-clé de résolution, ni tant qu'une autre pull request ouverte référence la demande : il est alors appliqué quand la dernière d'entre elles est fusionnée ou fermée."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Gérer la configuration des pull requests
