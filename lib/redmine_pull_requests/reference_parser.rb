@@ -20,6 +20,11 @@ module RedminePullRequests
     # in the branch name
     attr_reader :mentions
 
+    # Ids of the last #parse that are not mentions
+    def references
+      @referenced.keys
+    end
+
     # Returns a Hash of issue id => keyword (the fix keyword or nil)
     def parse(title: nil, body: nil, branch: nil)
       refs = {}

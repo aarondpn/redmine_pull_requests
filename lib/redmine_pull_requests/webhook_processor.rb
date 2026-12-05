@@ -62,6 +62,7 @@ module RedminePullRequests
             @linked_issues << issue if @pull_request.link_issue(issue, source: 'webhook', mention: mention)
           end
         end
+        @pull_request.sync_mentions(parser.references)
       end
 
       apply_fixes(issues, refs) if @event.merge && @pull_request.merged?

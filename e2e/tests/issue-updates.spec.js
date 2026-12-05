@@ -193,35 +193,62 @@ test.describe('status sync', () => {
 
   test('only notes issues that the pull request mentions', async ({ page, request }) => {
     await withStatuses(page, {}, async () => {
-      const mentioned = await createIssue(request)
-      const url = await createIssue(request)
-      const branch = await createIssue(request)
-      const manual = await createIssue(request)
-      const issues = [mentioned, url, branch, manual]
-      const statuses = async () => Promise.all(issues.map(async (issue) => (await getIssue(request, issue.id)).status.name))
+      const issues = {}
+      for (const name of ['mentioned', 'url', 'branch', 'manual', 'dropped', 'adopted', 'kept']) issues[name] = await createIssue(request)
+      const statuses = async () => {
+        const names = {}
+        for (const [name, issue] of Object.entries(issues)) names[name] = (await getIssue(request, issue.id)).status.name
+        return names
+      }
 
       const number = uniqueNumber()
+      const link = async (issue) => {
+        const response = await request.post(`/issues/${issue.id}/pull_requests.json`, {
+          headers: { 'X-Redmine-API-Key': API_KEYS.dev },
+          data: { pull_request: { urls: [`https://github.com/acme/web/pull/${number}`] } },
+        })
+        expect(response.status()).toBe(201)
+      }
       await updateGithubPullRequest(request, `acme/web#${number}`, { title: 'Mentions' })
-      const linked = await request.post(`/issues/${manual.id}/pull_requests.json`, {
-        headers: { 'X-Redmine-API-Key': API_KEYS.dev },
-        data: { pull_request: { urls: [`https://github.com/acme/web/pull/${number}`] } },
-      })
-      expect(linked.status()).toBe(201)
+      await link(issues.manual)
 
-      // a plain "#123" and the URL of an issue are mentions, the branch name and a manual link are not
+      // a plain "#123" and the URL of an issue are mentions, a keyword, the branch name and a manual link are not
       const options = {
-        number, title: 'Mentions', branch: `feature/${branch.id}-login`,
-        body: `Follow-up to #${mentioned.id}, see http://localhost:3000/issues/${url.id}`,
+        number, title: 'Mentions', branch: `feature/${issues.branch.id}-login`,
+        body: `Follow-up to #${issues.mentioned.id}, #${issues.manual.id} and #${issues.adopted.id}, ` +
+          `see http://localhost:3000/issues/${issues.url.id}, refs #${issues.dropped.id}, #${issues.kept.id}`,
       }
       await sendWebhook(request, pullRequestPayload('opened', options))
-      expect(await statuses()).toEqual(['New', 'New', 'Feedback', 'Feedback'])
-      expect(await notes(request, mentioned)).toEqual([`acme/web#${number} is ready for review: https://github.com/acme/web/pull/${number}`])
+      expect(await statuses()).toEqual({
+        mentioned: 'New', url: 'New', branch: 'Feedback', manual: 'Feedback', dropped: 'Feedback', adopted: 'New', kept: 'Feedback',
+      })
+      const note = `acme/web#${number} is ready for review: https://github.com/acme/web/pull/${number}`
+      for (const issue of [issues.mentioned, issues.url]) expect(await notes(request, issue)).toEqual([note])
 
-      // the description references the first issue with a keyword now
-      const edited = { ...options, body: `refs #${mentioned.id}` }
+      // linked by hand after the mention and after the reference
+      await link(issues.adopted)
+      await link(issues.kept)
+      // the description gets a keyword for the first issue and loses the other references
+      const edited = { ...options, body: `refs #${issues.mentioned.id}` }
       await sendWebhook(request, pullRequestPayload('edited', edited))
       await sendWebhook(request, pullRequestPayload('closed', { ...edited, state: 'closed', merged: true, mergeCommitSha: SHA }))
-      expect(await statuses()).toEqual(['Closed', 'New', 'Closed', 'Closed'])
+      expect(await statuses()).toEqual({
+        mentioned: 'Closed', url: 'New', branch: 'Closed', manual: 'Closed', dropped: 'Feedback', adopted: 'Closed', kept: 'Closed',
+      })
+    })
+  })
+
+  test('follows the description at the time of the merge', async ({ page, request }) => {
+    await withStatuses(page, {}, async () => {
+      const first = await createIssue(request)
+      const second = await createIssue(request)
+      const number = uniqueNumber()
+      await sendWebhook(request, pullRequestPayload('opened', { number, title: 'Swapped', body: `refs #${first.id}, see #${second.id}` }))
+      // no "edited" delivery arrived for the new description
+      const body = `see #${first.id}, refs #${second.id}`
+      await sendWebhook(request, pullRequestPayload('closed', { number, title: 'Swapped', body, state: 'closed', merged: true, mergeCommitSha: SHA }))
+      expect((await getIssue(request, first.id)).status.name).toBe('Feedback')
+      expect((await getIssue(request, second.id)).status.name).toBe('Closed')
     })
   })
 

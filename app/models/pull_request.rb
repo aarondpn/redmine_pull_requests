@@ -122,10 +122,12 @@ class PullRequest < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRec
   # existed (also if another request linked it at the same time).
   # +mention+ tells that the pull request only mentions the issue and doesn't
   # change its status (see IssueUpdater). A link made by a webhook follows the
-  # text of the pull request, a manual link is never a mention.
+  # text of the pull request (see #sync_mentions), a manual link is never a
+  # mention.
   def link_issue(issue, user: nil, source: 'manual', mention: false)
     if (link = issue_pull_requests.find_by(issue_id: issue.id))
-      link.update_column(:mention, mention) if source == 'webhook' && link.source == 'webhook' && link.mention != mention
+      # linked by hand after a webhook linked the issue: the link doesn't follow the text any more
+      link.update_columns(source: 'manual', user_id: user&.id, mention: false) if source == 'manual' && link.source == 'webhook'
       return
     end
 
@@ -134,6 +136,15 @@ class PullRequest < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRec
     end
   rescue ActiveRecord::RecordNotUnique
     nil
+  end
+
+  # Links made by webhooks follow the text of the pull request: an issue it
+  # references with a keyword or in its branch name (+issue_ids+) is no
+  # mention, any other one is, also when the reference was removed
+  def sync_mentions(issue_ids)
+    links = issue_pull_requests.where(source: 'webhook')
+    links.where(mention: true, issue_id: issue_ids).update_all(mention: false)
+    links.where(mention: false).where.not(issue_id: issue_ids).update_all(mention: true)
   end
 
   # True if saving failed because another request created the same pull
