@@ -15,12 +15,19 @@ module RedminePullRequests
       )
     /xi
 
+    # Ids of the last #parse that are only mentioned: found as a plain "#123"
+    # without a keyword or as the URL of the issue, but not with a keyword or
+    # in the branch name
+    attr_reader :mentions
+
     # Returns a Hash of issue id => keyword (the fix keyword or nil)
     def parse(title: nil, body: nil, branch: nil)
       refs = {}
+      @referenced = {}
       [title, body].compact.each { |text| scan_text(text, refs) }
       scan_issue_urls([title, body].compact.join("\n"), refs)
       scan_branch(branch, refs) if branch && RedminePullRequests.setting?('link_branch_refs')
+      @mentions = refs.keys.reject { |id| @referenced[id] }
       refs
     end
 
@@ -45,7 +52,7 @@ module RedminePullRequests
         next unless keyword.present? || any_ref
 
         match[3].scan(/#(\d+)/).each do |(id)|
-          add_ref(refs, id.to_i, fix_keywords.include?(keyword) ? keyword : nil)
+          add_ref(refs, id.to_i, fix_keywords.include?(keyword) ? keyword : nil, mention: keyword.blank?)
         end
       end
     end
@@ -55,7 +62,7 @@ module RedminePullRequests
       return if host.blank?
 
       text.scan(%r{https?://#{Regexp.escape(host)}/issues/(\d+)}i) do |(id)|
-        add_ref(refs, id.to_i, nil)
+        add_ref(refs, id.to_i, nil, mention: true)
       end
     end
 
@@ -67,10 +74,11 @@ module RedminePullRequests
       end
     end
 
-    def add_ref(refs, id, keyword)
+    def add_ref(refs, id, keyword, mention: false)
       return unless id.positive?
 
       refs[id] = keyword || refs[id]
+      @referenced[id] = true unless mention
     end
   end
 end

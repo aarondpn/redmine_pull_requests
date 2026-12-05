@@ -119,12 +119,18 @@ class PullRequest < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRec
   end
 
   # Links the pull request to +issue+, returns the link or nil if it already
-  # existed (also if another request linked it at the same time)
-  def link_issue(issue, user: nil, source: 'manual')
-    return if issue_pull_requests.exists?(issue_id: issue.id)
+  # existed (also if another request linked it at the same time).
+  # +mention+ tells that the pull request only mentions the issue and doesn't
+  # change its status (see IssueUpdater). A link made by a webhook follows the
+  # text of the pull request, a manual link is never a mention.
+  def link_issue(issue, user: nil, source: 'manual', mention: false)
+    if (link = issue_pull_requests.find_by(issue_id: issue.id))
+      link.update_column(:mention, mention) if source == 'webhook' && link.source == 'webhook' && link.mention != mention
+      return
+    end
 
     IssuePullRequest.transaction(requires_new: true) do
-      issue_pull_requests.create!(issue: issue, user: user, source: source)
+      issue_pull_requests.create!(issue: issue, user: user, source: source, mention: mention)
     end
   rescue ActiveRecord::RecordNotUnique
     nil

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import {
-  USERS, createIssue, getIssue, getJournals, setIssueStatus, login, mergeRequestPayload, pullRequestPayload, resetMockApi, reviewPayload,
-  sendGitlabWebhook, sendWebhook, setPluginSettings, uniqueNumber,
+  API_KEYS, USERS, createIssue, getIssue, getJournals, setIssueStatus, login, mergeRequestPayload, pullRequestPayload, resetMockApi, reviewPayload,
+  sendGitlabWebhook, sendWebhook, setPluginSettings, uniqueNumber, updateGithubPullRequest,
 } from './helpers.js'
 
 const SHA = '0123456789abcdef0123456789abcdef01234567'
@@ -188,6 +188,40 @@ test.describe('status sync', () => {
       const journal = (await getJournals(request, issue.id)).at(-1)
       expect(journal.notes).toBe(`acme/platform/web!${iid} is ready for review: https://gitlab.com/acme/platform/web/-/merge_requests/${iid}`)
       expect(statusChange(journal)).toBeUndefined()
+    })
+  })
+
+  test('only notes issues that the pull request mentions', async ({ page, request }) => {
+    await withStatuses(page, {}, async () => {
+      const mentioned = await createIssue(request)
+      const url = await createIssue(request)
+      const branch = await createIssue(request)
+      const manual = await createIssue(request)
+      const issues = [mentioned, url, branch, manual]
+      const statuses = async () => Promise.all(issues.map(async (issue) => (await getIssue(request, issue.id)).status.name))
+
+      const number = uniqueNumber()
+      await updateGithubPullRequest(request, `acme/web#${number}`, { title: 'Mentions' })
+      const linked = await request.post(`/issues/${manual.id}/pull_requests.json`, {
+        headers: { 'X-Redmine-API-Key': API_KEYS.dev },
+        data: { pull_request: { urls: [`https://github.com/acme/web/pull/${number}`] } },
+      })
+      expect(linked.status()).toBe(201)
+
+      // a plain "#123" and the URL of an issue are mentions, the branch name and a manual link are not
+      const options = {
+        number, title: 'Mentions', branch: `feature/${branch.id}-login`,
+        body: `Follow-up to #${mentioned.id}, see http://localhost:3000/issues/${url.id}`,
+      }
+      await sendWebhook(request, pullRequestPayload('opened', options))
+      expect(await statuses()).toEqual(['New', 'New', 'Feedback', 'Feedback'])
+      expect(await notes(request, mentioned)).toEqual([`acme/web#${number} is ready for review: https://github.com/acme/web/pull/${number}`])
+
+      // the description references the first issue with a keyword now
+      const edited = { ...options, body: `refs #${mentioned.id}` }
+      await sendWebhook(request, pullRequestPayload('edited', edited))
+      await sendWebhook(request, pullRequestPayload('closed', { ...edited, state: 'closed', merged: true, mergeCommitSha: SHA }))
+      expect(await statuses()).toEqual(['Closed', 'New', 'Closed', 'Closed'])
     })
   })
 

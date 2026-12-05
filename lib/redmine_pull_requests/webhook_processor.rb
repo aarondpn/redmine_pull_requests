@@ -47,7 +47,8 @@ module RedminePullRequests
       # the name as used by GitHub/GitLab, a manual link may differ in case
       @pull_request.repository = @event.repository
 
-      refs = ReferenceParser.new.parse(title: @event.title, body: @event.body, branch: @event.branch).
+      parser = ReferenceParser.new
+      refs = parser.parse(title: @event.title, body: @event.body, branch: @event.branch).
         first(MAX_REFERENCES).to_h
       issues = referenced_issues(refs.keys)
       return false if @pull_request.new_record? && issues.empty?
@@ -57,7 +58,8 @@ module RedminePullRequests
         @pull_request.save!
         if link
           issues.each do |issue|
-            @linked_issues << issue if @pull_request.link_issue(issue, source: 'webhook')
+            mention = parser.mentions.include?(issue.id)
+            @linked_issues << issue if @pull_request.link_issue(issue, source: 'webhook', mention: mention)
           end
         end
       end
