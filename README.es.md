@@ -110,7 +110,7 @@ Opcionales y desactivadas por defecto, en la sección *Actualizaciones de petici
 
 | Opción | Descripción |
 | --- | --- |
-| Usuario bot | Autor de las entradas que escribe el plugin, por ejemplo por las palabras clave para la corrección. Anónimo si no se configura o está bloqueado. |
+| Usuario bot | Autor de las entradas que escribe el plugin, por ejemplo por las palabras clave para la corrección. Anónimo si no se configura o está bloqueado. Use una cuenta dedicada, por ejemplo sin notificaciones por correo. |
 
 ### Tokens de acceso
 

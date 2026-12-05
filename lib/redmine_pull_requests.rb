@@ -29,8 +29,8 @@ module RedminePullRequests
     settings[name].to_s == '1'
   end
 
-  # Author of the journals the plugin writes, Anonymous if not set (or no
-  # longer active)
+  # Author of the journals the plugin writes. Anonymous if not set, or if the
+  # user was locked or deleted.
   def self.bot_user
     User.active.find_by(id: settings['bot_user_id'].presence) || User.anonymous
   end

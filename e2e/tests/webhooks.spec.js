@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { test, expect } from '@playwright/test'
 import {
-  API_KEYS, GITLAB_WEBHOOK_SECRET, USERS, WEBHOOK_SECRET, createIssue, getIssue, getJournals, login, mergeRequestPayload, panel,
+  ADMIN_API_KEY, API_KEYS, GITLAB_WEBHOOK_SECRET, USERS, WEBHOOK_SECRET, createIssue, getIssue, getJournals, login, mergeRequestPayload, panel,
   pullRequestPayload, reloadUntil, resetMockApi, sendGitlabWebhook, sendWebhook, setPluginSettings, uniqueNumber,
   updateGithubPullRequest,
 } from './helpers.js'
@@ -137,9 +137,16 @@ test.describe('bot user', () => {
 
     await login(page, USERS.admin)
     await setPluginSettings(page, { bot_user_id: 'Robo Tester' })
+    const headers = { 'X-Redmine-API-Key': ADMIN_API_KEY }
+    const [bot] = (await (await request.get('/users.json?name=bot', { headers })).json()).users
+    const setStatus = (status) => request.put(`/users/${bot.id}.json`, { headers, data: { user: { status } } })
     try {
       expect((await mergeFix(request)).user.name).toBe('Robo Tester')
+      // a locked bot user doesn't author journals
+      expect((await setStatus(3)).ok()).toBeTruthy()
+      expect((await mergeFix(request)).user.name).toBe('Anonymous')
     } finally {
+      await setStatus(1)
       await setPluginSettings(page, { bot_user_id: 'Anonymous' })
     }
   })

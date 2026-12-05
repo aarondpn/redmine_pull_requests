@@ -110,7 +110,7 @@ Optional, off by default, in the *Issue updates* section of the plugin settings:
 
 | Setting | Description |
 | --- | --- |
-| Bot user | Author of the journals the plugin writes, e.g. for fixing keywords. Anonymous if not set or locked. |
+| Bot user | Author of the journals the plugin writes, e.g. for fixing keywords. Anonymous if not set or locked. Use a dedicated account, e.g. without email notifications. |
 
 ### Access tokens
 
