@@ -13,8 +13,8 @@ module RedminePullRequests
     # Characters of a review text quoted in the note
     BODY_LIMIT = 300
 
-    # keyword_issues - issues whose status is up to their fixing keyword when
-    #                  the pull request is merged
+    # keyword_issues - issues whose fixing keyword sets their status when the
+    #                  pull request is merged
     def initialize(pull_request, activity, keyword_issues: [])
       @pull_request = pull_request
       @activity = activity
@@ -71,7 +71,9 @@ module RedminePullRequests
     def status
       return @status if defined?(@status)
 
-      id = RedminePullRequests.settings["#{@activity.type}_status_id"] if %w(ready merged).include?(@activity.type)
+      # closing a pull request can end the work on an issue as well, see #work_done?
+      type = @activity.type == 'closed' ? 'merged' : @activity.type
+      id = RedminePullRequests.settings["#{type}_status_id"] if %w(ready merged).include?(type)
       @status = id.present? ? IssueStatus.find_by(id: id) : nil
     end
 
@@ -101,12 +103,9 @@ module RedminePullRequests
 
     # The status changes for issues the pull request works on, not for those
     # it only mentions. A closed issue stays closed, like with fixing keywords.
-    # When the pull request is merged, an issue with a fixing keyword is left
-    # to the keyword, and an issue that another open pull request works on
-    # waits for that one.
     def change_status?(issue, user)
       return false unless status && issue.status_id != status.id && !issue.closed? && works_on?(issue)
-      return false if @activity.type == 'merged' && (@keyword_issue_ids.include?(issue.id) || open_work?(issue))
+      return false unless @activity.type == 'ready' || work_done?(issue)
 
       issue.new_statuses_allowed_to(user).include?(status)
     end
@@ -117,10 +116,27 @@ module RedminePullRequests
       @pull_request.issue_pull_requests.where(issue_id: issue.id, mention: false).exists?
     end
 
-    # Another pull request that works on the issue is still open
-    def open_work?(issue)
-      PullRequest.where(state: 'open').where.not(id: @pull_request.id).joins(:issue_pull_requests).
-        where(issue_pull_requests: { issue_id: issue.id, mention: false }).exists?
+    # The merge status is set when no other open pull request works on the
+    # issue: by the merge, unless a fixing keyword sets the status, or by
+    # closing the last open pull request the issue waited for
+    def work_done?(issue)
+      return false if other_work(issue, 'open').exists?
+
+      @activity.type == 'merged' ? !@keyword_issue_ids.include?(issue.id) : waited?(issue)
+    end
+
+    # Another pull request that works on the issue was merged while this one
+    # was open, not before: a pull request for later work on the issue can be
+    # closed without bringing the merge status back
+    def waited?(issue)
+      opened_at = @pull_request.opened_at
+      opened_at.present? && other_work(issue, 'merged').where(PullRequest.arel_table[:merged_at].gt(opened_at)).exists?
+    end
+
+    # Other pull requests in +state+ that work on the issue
+    def other_work(issue, state)
+      PullRequest.where(state: state).where.not(id: @pull_request.id).joins(:issue_pull_requests).
+        where(issue_pull_requests: { issue_id: issue.id, mention: false })
     end
 
     def note

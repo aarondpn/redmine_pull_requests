@@ -149,7 +149,7 @@ export function mergeRequestPayload(action, { project = 'acme/platform/web', iid
   }
 }
 
-export function pullRequestPayload(action, { repo = 'acme/web', number, title, body = '', branch = 'feature/x', base = 'main', merged = false, state = 'open', draft = false, mergeCommitSha } = {}) {
+export function pullRequestPayload(action, { repo = 'acme/web', number, title, body = '', branch = 'feature/x', base = 'main', merged = false, state = 'open', draft = false, mergeCommitSha, createdAt } = {}) {
   const now = new Date().toISOString()
   return {
     action,
@@ -165,7 +165,7 @@ export function pullRequestPayload(action, { repo = 'acme/web', number, title, b
       merged,
       user: { login: 'octocat', avatar_url: `${MOCK_API_URL}/avatars/octocat.svg` },
       merged_by: merged ? { login: 'monalisa' } : null,
-      created_at: now,
+      created_at: createdAt || now,
       updated_at: now,
       merged_at: merged ? now : null,
       ...(mergeCommitSha ? { merge_commit_sha: mergeCommitSha } : {}),

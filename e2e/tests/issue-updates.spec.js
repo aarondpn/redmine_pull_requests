@@ -133,9 +133,9 @@ test.describe('status sync', () => {
   // The bot user is a Developer in acme: its workflow allows New, In Progress,
   // Resolved and Feedback => In Progress, Resolved, Feedback and Closed, and
   // Closed => Feedback
-  async function withStatuses(page, { notes = true, ready = 'Feedback' } = {}, callback) {
+  async function withStatuses(page, { notes = true, ready = 'Feedback', merged = 'Closed' } = {}, callback) {
     await login(page, USERS.admin)
-    await setPluginSettings(page, { issue_notes: notes, bot_user_id: 'Robo Tester', ready_status_id: ready, merged_status_id: 'Closed' })
+    await setPluginSettings(page, { issue_notes: notes, bot_user_id: 'Robo Tester', ready_status_id: ready, merged_status_id: merged })
     try {
       await callback()
     } finally {
@@ -295,6 +295,59 @@ test.describe('status sync', () => {
       // the third one is open too, but only mentions the issue
       await merge(second)
       expect(await status()).toBe('Closed')
+    })
+  })
+
+  test('sets the merge status when the last open pull request is closed', async ({ page, request }) => {
+    await withStatuses(page, {}, async () => {
+      const issue = await createIssue(request)
+      const unmerged = await createIssue(request)
+      const status = async (i) => (await getIssue(request, i.id)).status.name
+      // GitHub keeps the creation time of a pull request in all of its events
+      const createdAt = new Date(Date.now() - 60_000).toISOString()
+      const body = `refs #${issue.id}`
+      const first = { number: uniqueNumber(), title: 'First part', body, createdAt }
+      const second = { number: uniqueNumber(), title: 'Second part', body, createdAt }
+      const draft = { number: uniqueNumber(), title: 'Third part', body, createdAt, draft: true }
+      const lone = { number: uniqueNumber(), title: 'Abandoned', body: `refs #${unmerged.id}`, createdAt }
+      for (const options of [first, second, draft, lone]) await sendWebhook(request, pullRequestPayload('opened', options))
+      const close = (options, merged = false) => sendWebhook(request, pullRequestPayload('closed', {
+        ...options, state: 'closed', merged, ...(merged ? { mergeCommitSha: SHA } : {}),
+      }))
+
+      await close(first, true)
+      expect(await status(issue)).toBe('Feedback')
+      // the draft is still open
+      await close(second)
+      expect(await status(issue)).toBe('Feedback')
+      await close(draft)
+      expect(await status(issue)).toBe('Closed')
+      const last = (await getJournals(request, issue.id)).at(-1)
+      expect(last.notes).toBe(`acme/web#${draft.number} was closed without merging.`)
+      expect(statusChange(last)).toBeTruthy()
+
+      // nothing was merged for the other issue
+      await close(lone)
+      expect(await status(unmerged)).toBe('Feedback')
+    })
+  })
+
+  test('keeps the status when a pull request for later work is closed', async ({ page, request }) => {
+    await withStatuses(page, { merged: 'Resolved' }, async () => {
+      const issue = await createIssue(request)
+      const status = async () => (await getIssue(request, issue.id)).status.name
+      const first = { number: uniqueNumber(), title: 'Feature', body: `refs #${issue.id}`, createdAt: new Date(Date.now() - 60_000).toISOString() }
+      await sendWebhook(request, pullRequestPayload('opened', first))
+      await sendWebhook(request, pullRequestPayload('closed', { ...first, state: 'closed', merged: true, mergeCommitSha: SHA }))
+      expect(await status()).toBe('Resolved')
+
+      // the issue comes back, the pull request for the rework is given up
+      await setIssueStatus(request, issue.id, 'In Progress')
+      const rework = { number: uniqueNumber(), title: 'Rework', body: `refs #${issue.id}`, createdAt: new Date().toISOString() }
+      await sendWebhook(request, pullRequestPayload('opened', rework))
+      expect(await status()).toBe('Feedback')
+      await sendWebhook(request, pullRequestPayload('closed', { ...rework, state: 'closed' }))
+      expect(await status()).toBe('Feedback')
     })
   })
 
