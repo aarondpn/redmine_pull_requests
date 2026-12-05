@@ -107,8 +107,8 @@ de:
   text_pull_request_note_closed: "%{reference} wurde ohne Merge geschlossen."
   setting_pull_request_ready_status: "Status bei Bereitschaft für das Review"
   setting_pull_request_merged_status: "Status beim Merge"
-  text_pull_request_ready_status: "Wird bei den verknüpften Tickets gesetzt, wenn ein Pull Request eröffnet (nicht als Entwurf), wiedereröffnet oder als bereit für das Review markiert wird. Nur wenn der Workflow dem Bot-Benutzer diesen Statuswechsel erlaubt, sonst behält das Ticket seinen Status."
-  text_pull_request_merged_status: "Wird bei den verknüpften Tickets gesetzt, wenn ein Pull Request gemergt wird, nach den Status-Schlüsselwörtern. Nur wenn der Workflow dem Bot-Benutzer diesen Statuswechsel erlaubt, sonst behält das Ticket seinen Status."
+  text_pull_request_ready_status: "Wird bei den Tickets gesetzt, die ein Pull Request mit Schlüsselwort oder im Branch-Namen referenziert oder mit denen er von Hand verknüpft wurde, wenn er eröffnet (nicht als Entwurf), wiedereröffnet oder als bereit für das Review markiert wird. Nur erwähnte Tickets („#123“ ohne Schlüsselwort) und geschlossene Tickets behalten ihren Status. Benötigt einen Bot-Benutzer, dem der Workflow diesen Statuswechsel erlaubt."
+  text_pull_request_merged_status: "Wird bei denselben Tickets und unter denselben Bedingungen gesetzt, wenn ein Pull Request gemergt wird. Nicht bei Tickets mit Status-Schlüsselwort, das über ihren Status entscheidet, und nicht, solange ein anderer offener Pull Request das Ticket referenziert."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Pull-Request-Einstellungen verwalten

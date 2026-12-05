@@ -107,8 +107,8 @@ fr:
   text_pull_request_note_closed: "%{reference} a été fermée sans fusion."
   setting_pull_request_ready_status: "Statut quand prête pour la revue"
   setting_pull_request_merged_status: "Statut lors de la fusion"
-  text_pull_request_ready_status: "Appliqué aux demandes liées quand une pull request est ouverte (pas en brouillon), rouverte ou marquée prête pour la revue. Uniquement si le workflow autorise l'utilisateur robot à passer la demande à ce statut, sinon la demande garde son statut."
-  text_pull_request_merged_status: "Appliqué aux demandes liées quand une pull request est fusionnée, après les mots-clés de résolution. Uniquement si le workflow autorise l'utilisateur robot à passer la demande à ce statut, sinon la demande garde son statut."
+  text_pull_request_ready_status: "Appliqué aux demandes qu'une pull request référence avec un mot-clé ou dans le nom de sa branche, ou auxquelles elle a été liée manuellement, quand elle est ouverte (pas en brouillon), rouverte ou marquée prête pour la revue. Les demandes seulement mentionnées (« #123 » sans mot-clé) et les demandes fermées gardent leur statut. Nécessite un utilisateur robot que le workflow autorise à passer la demande à ce statut."
+  text_pull_request_merged_status: "Appliqué aux mêmes demandes et aux mêmes conditions quand une pull request est fusionnée. Pas aux demandes avec un mot-clé de résolution, qui décide de leur statut, ni tant qu'une autre pull request ouverte référence la demande."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Gérer la configuration des pull requests

@@ -107,8 +107,8 @@ en:
   text_pull_request_note_closed: "%{reference} was closed without merging."
   setting_pull_request_ready_status: "Status when ready for review"
   setting_pull_request_merged_status: "Status on merge"
-  text_pull_request_ready_status: "Set on the linked issues when a pull request is opened (not as a draft), reopened or marked ready for review. Only if the workflow allows the bot user to change the issue to this status, otherwise the issue keeps its status."
-  text_pull_request_merged_status: "Set on the linked issues when a pull request is merged, after the fixing keywords. Only if the workflow allows the bot user to change the issue to this status, otherwise the issue keeps its status."
+  text_pull_request_ready_status: "Set on the issues a pull request references with a keyword or in its branch name, or was linked to by hand, when it is opened (not as a draft), reopened or marked ready for review. Issues that are only mentioned (\"#123\" without a keyword) and closed issues keep their status. Needs a bot user that the workflow allows to change the issue to this status."
+  text_pull_request_merged_status: "Set on the same issues and under the same conditions when a pull request is merged. Not on issues with a fixing keyword, which decides their status, and not while another open pull request references the issue."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Manage pull request settings
