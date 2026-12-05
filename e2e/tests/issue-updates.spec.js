@@ -147,7 +147,7 @@ test.describe('status sync', () => {
     return journal.details.find((detail) => detail.name === 'status_id')
   }
 
-  test('moves all linked issues along with the note', async ({ page, request }) => {
+  test('moves the referenced issues along with the note', async ({ page, request }) => {
     await withStatuses(page, {}, async () => {
       const referenced = await createIssue(request)
       const fixed = await createIssue(request)
@@ -160,18 +160,21 @@ test.describe('status sync', () => {
       expect(ready.notes).toBe(`acme/web#${number} is ready for review: https://github.com/acme/web/pull/${number}`)
       expect(statusChange(ready)).toBeTruthy()
 
-      // the fixing keyword resolves, then the merge status applies to all linked issues
+      // the merge status applies, but the issue with a fixing keyword follows the keyword (Resolved)
       const merged = await sendWebhook(request, pullRequestPayload('closed', { ...options, state: 'closed', merged: true, mergeCommitSha: SHA }))
       expect(await merged.json()).toMatchObject({ fixed_issues: [fixed.id], updated_issues: [referenced.id, fixed.id] })
-      for (const issue of [referenced, fixed]) expect((await getIssue(request, issue.id)).status.name).toBe('Closed')
+      const statuses = async () => Promise.all([referenced, fixed].map(async (issue) => (await getIssue(request, issue.id)).status.name))
+      expect(await statuses()).toEqual(['Closed', 'Resolved'])
       // a late "opened" delivery doesn't move the issues back
       await sendWebhook(request, pullRequestPayload('opened', options))
-      for (const issue of [referenced, fixed]) expect((await getIssue(request, issue.id)).status.name).toBe('Closed')
-      expect((await getJournals(request, fixed.id)).map((journal) => journal.notes)).toEqual([
+      expect(await statuses()).toEqual(['Closed', 'Resolved'])
+      const journals = await getJournals(request, fixed.id)
+      expect(journals.map((journal) => journal.notes)).toEqual([
         `acme/web#${number} is ready for review: https://github.com/acme/web/pull/${number}`,
         `Applied in pull request acme/web#${number}.`,
         `acme/web#${number} was merged into main (01234567).`,
       ])
+      expect(journals.map((journal) => !!statusChange(journal))).toEqual([true, true, false])
     })
   })
 

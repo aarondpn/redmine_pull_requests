@@ -63,7 +63,7 @@ module RedminePullRequests
       end
 
       apply_fixes(issues, refs) if @event.merge && @pull_request.merged?
-      @updated_issues = IssueUpdater.new(@pull_request, @event.activity).update
+      @updated_issues = IssueUpdater.new(@pull_request, @event.activity, keyword_issues: keyword_issues(issues, refs)).update
       # Loads details missing in the payload (reviews, checks, ...)
       RefreshJob.enqueue([@pull_request]) if @event.refresh
       true
@@ -83,6 +83,14 @@ module RedminePullRequests
       end
     end
 
+    # Issues whose status is up to their fixing keyword when the pull request
+    # is merged, not to the "Status on merge" setting
+    def keyword_issues(issues, refs)
+      return [] unless @event.merge && RedminePullRequests.setting?('apply_fix_keywords')
+
+      issues.select { |issue| refs[issue.id] && fix_rule(issue, refs[issue.id]) }
+    end
+
     def referenced_issues(ids)
       RedminePullRequests.allowed_issues(ids, @event.provider, @event.repository)
     end
@@ -93,10 +101,7 @@ module RedminePullRequests
       issue.reload
       return false if issue.closed?
 
-      rule = Setting.commit_update_keywords_array.detect do |r|
-        r['keywords'].include?(keyword) &&
-          (r['if_tracker_id'].blank? || r['if_tracker_id'] == issue.tracker_id.to_s)
-      end
+      rule = fix_rule(issue, keyword)
       return false unless rule
 
       issue.init_journal(RedminePullRequests.bot_user,
@@ -106,6 +111,14 @@ module RedminePullRequests
 
       issue.save.tap do |saved|
         Rails.logger.warn("Issue ##{issue.id} could not be saved by #{@pull_request.reference}: #{issue.errors.full_messages}") unless saved
+      end
+    end
+
+    # The rule of the "Fixing keywords" repository setting for the keyword
+    def fix_rule(issue, keyword)
+      Setting.commit_update_keywords_array.detect do |r|
+        r['keywords'].include?(keyword) &&
+          (r['if_tracker_id'].blank? || r['if_tracker_id'] == issue.tracker_id.to_s)
       end
     end
   end

@@ -13,9 +13,12 @@ module RedminePullRequests
     # Characters of a review text quoted in the note
     BODY_LIMIT = 300
 
-    def initialize(pull_request, activity)
+    # keyword_issues - issues whose status is up to their fixing keyword when
+    #                  the pull request is merged
+    def initialize(pull_request, activity, keyword_issues: [])
       @pull_request = pull_request
       @activity = activity
+      @keyword_issue_ids = keyword_issues.map(&:id)
     end
 
     # Returns the updated issues
@@ -96,9 +99,11 @@ module RedminePullRequests
       issue.save
     end
 
-    # A closed issue stays closed, like with fixing keywords
+    # A closed issue stays closed, like with fixing keywords. When the pull
+    # request is merged, an issue with a fixing keyword is left to the keyword.
     def change_status?(issue, user)
       return false unless status && issue.status_id != status.id && !issue.closed?
+      return false if @activity.type == 'merged' && @keyword_issue_ids.include?(issue.id)
 
       issue.new_statuses_allowed_to(user).include?(status)
     end
