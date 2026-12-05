@@ -42,6 +42,7 @@
 - **Live details**: state, author, branches, diff stats, reviewers and review decision, CI checks or pipeline, comments and unresolved threads
 - **Link by URL** or automatically via **webhooks** from `#123` in the title, description or branch name
 - **Fixing keywords**: merging a pull request that says `Fixes #123` resolves the issue, like a commit would
+- **Optional issue updates**: history notes and status changes when a pull request is ready for review, reviewed, merged or closed
 - **Allowed repositories per project**, so links only reach projects that trust a repository
 - **[REST API](API.md)**, permissions per role, translated into 8 languages
 
@@ -103,6 +104,16 @@ GitHub and GitLab each have their own section in the plugin settings:
 | Webhook secret | Required for webhooks. Env: `REDMINE_PR_GITHUB_WEBHOOK_SECRET` / `REDMINE_PR_GITLAB_WEBHOOK_SECRET`. |
 
 Stored tokens and secrets are never shown and are filtered from the log; leave a field blank to keep it or tick *Remove* to clear it. Environment variables keep them out of the database. Further options: link plain `#123` references (otherwise only `refs #123`, `fixes #123`), link by branch name (`123-login`, `feature/123-login`, `issue-123`) and apply Redmine's fixing keywords on merge.
+
+### Issue updates
+
+Optional, off by default, in the *Issue updates* section of the plugin settings:
+
+| Setting | Description |
+| --- | --- |
+| Bot user | Author of the journals the plugin writes, e.g. for fixing keywords. Anonymous if not set or locked. |
+| History notes | A note on the linked issues when a pull request is opened or ready for review, approved, gets changes requested (with the start of the review), merged (target branch and commit) or closed without merging. Once per event, also when a webhook is redelivered. Approvals and change requests need the GitHub event *Pull request reviews*; GitLab only sends approvals. |
+| Status when ready for review, status on merge | Set on all linked issues when a pull request is opened (not as a draft), reopened or marked ready for review, and when it is merged (after the fixing keywords). Only if the issue's workflow allows the bot user that change, otherwise the issue keeps its status and only gets the note. Don't make the bot user an administrator: administrators may make every transition of any role. |
 
 ### Access tokens
 

@@ -49,6 +49,8 @@ end
 developer = user('dev', 'Dana')
 reporter = user('reporter', 'Remy')
 manager = user('manager', 'Mia')
+# author of the plugin's journals when set as bot user
+bot = user('bot', 'Robo')
 # The tests look for English labels, a language set by hand or by an
 # interrupted screenshot run would break them
 [admin, developer, reporter, manager].each { |u| u.update_column(:language, '') }
@@ -91,5 +93,7 @@ end
     Member.create!(project: p, principal: u, roles: [Role.find_by!(name: role)])
   end
 end
+# the workflow of the Developer role decides which status changes the bot user may make
+Member.create!(project: acme, principal: bot, roles: [Role.find_by!(name: 'Developer')]) unless Member.exists?(project: acme, user: bot)
 
 puts 'seeded'

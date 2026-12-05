@@ -107,6 +107,20 @@ ru:
   text_pull_request_link_bare_refs: "Иначе связываются только ссылки с ключевым словом (%{keywords})."
   text_pull_request_link_branch_refs: "Например: 123-login-page, feature/123-login-page или issue-123"
   text_pull_request_apply_fix_keywords: "Когда запрос на слияние со ссылкой «fixes #123» сливается, задача обновляется так же, как при коммите. См. «%{link}» на вкладке «Хранилища» в настройках."
+  label_pull_request_settings_issue_updates: "Обновления задач"
+  setting_pull_request_bot_user: "Пользователь-бот"
+  text_pull_request_bot_user: "Автор изменений задач, вносимых плагином, например по ключевым словам изменения статуса. Если не задан — Аноним."
+  setting_pull_request_issue_notes: "Комментарии в истории"
+  text_pull_request_issue_notes: "Добавляет комментарий к связанным задачам, когда запрос на слияние открыт или готов к ревью, одобрен, по нему запрошены изменения, он слит или закрыт без слияния. Для одобрений и запросов изменений нужно событие вебхука GitHub «Pull request reviews»; GitLab отправляет только одобрения."
+  text_pull_request_note_ready: "%{reference} готов к ревью: %{url}"
+  text_pull_request_note_approved: "%{user} одобрил(а) %{reference}."
+  text_pull_request_note_changes_requested: "%{user} запросил(а) изменения в %{reference}."
+  text_pull_request_note_merged: "%{reference} слит в %{branch} (%{sha})."
+  text_pull_request_note_closed: "%{reference} закрыт без слияния."
+  setting_pull_request_ready_status: "Статус при готовности к ревью"
+  setting_pull_request_merged_status: "Статус при слиянии"
+  text_pull_request_ready_status: "Устанавливается связанным задачам, когда запрос на слияние открыт (не как черновик), переоткрыт или помечен как готовый к ревью. Только если рабочий процесс разрешает пользователю-боту перевести задачу в этот статус, иначе статус не меняется."
+  text_pull_request_merged_status: "Устанавливается связанным задачам, когда запрос на слияние слит, после ключевых слов изменения статуса. Только если рабочий процесс разрешает пользователю-боту перевести задачу в этот статус, иначе статус не меняется."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Управление настройками запросов на слияние

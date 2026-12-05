@@ -1,8 +1,9 @@
 import { createHmac } from 'node:crypto'
 import { test, expect } from '@playwright/test'
 import {
-  API_KEYS, GITLAB_WEBHOOK_SECRET, USERS, WEBHOOK_SECRET, createIssue, getIssue, login, mergeRequestPayload, panel,
-  pullRequestPayload, reloadUntil, resetMockApi, sendGitlabWebhook, sendWebhook, uniqueNumber, updateGithubPullRequest,
+  API_KEYS, GITLAB_WEBHOOK_SECRET, USERS, WEBHOOK_SECRET, createIssue, getIssue, getJournals, login, mergeRequestPayload, panel,
+  pullRequestPayload, reloadUntil, resetMockApi, sendGitlabWebhook, sendWebhook, setPluginSettings, uniqueNumber,
+  updateGithubPullRequest,
 } from './helpers.js'
 
 test.beforeEach(async ({ request }) => {
@@ -116,5 +117,30 @@ test.describe('webhook processing', () => {
     expect((await sendRaw(request, JSON.stringify(iid), { provider: 'gitlab' })).status()).toBe(422)
     const note = { object_kind: 'note', project: { path_with_namespace: 'a b/c' }, merge_request: { iid: 1 } }
     expect((await sendRaw(request, JSON.stringify(note), { provider: 'gitlab', event: 'Note Hook' })).status()).toBe(422)
+  })
+})
+
+test.describe('bot user', () => {
+  async function mergeFix(request) {
+    const issue = await createIssue(request)
+    const options = { number: uniqueNumber(), title: 'Fix by the bot', body: `Fixes #${issue.id}` }
+    await sendWebhook(request, pullRequestPayload('opened', options))
+    const merged = await sendWebhook(request, pullRequestPayload('closed', { ...options, state: 'closed', merged: true }))
+    expect((await merged.json()).fixed_issues).toEqual([issue.id])
+    const [journal] = await getJournals(request, issue.id)
+    expect(journal.notes).toBe(`Applied in pull request acme/web#${options.number}.`)
+    return journal
+  }
+
+  test('authors the fixing keyword journals', async ({ page, request }) => {
+    expect((await mergeFix(request)).user.name).toBe('Anonymous')
+
+    await login(page, USERS.admin)
+    await setPluginSettings(page, { bot_user_id: 'Robo Tester' })
+    try {
+      expect((await mergeFix(request)).user.name).toBe('Robo Tester')
+    } finally {
+      await setPluginSettings(page, { bot_user_id: 'Anonymous' })
+    }
   })
 })

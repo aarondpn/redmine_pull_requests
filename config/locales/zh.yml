@@ -95,6 +95,20 @@ zh:
   text_pull_request_link_bare_refs: "否则只关联带有关键字的引用（%{keywords}）。"
   text_pull_request_link_branch_refs: "例如 123-login-page、feature/123-login-page 或 issue-123"
   text_pull_request_apply_fix_keywords: "包含“fixes #123”这类引用的拉取请求被合并时，问题会像提交一样被更新。参见“管理 » 配置 » 版本库”中的“%{link}”。"
+  label_pull_request_settings_issue_updates: "问题更新"
+  setting_pull_request_bot_user: "机器人用户"
+  text_pull_request_bot_user: "插件更新问题（例如通过用于解决问题的关键字）时使用的作者。未设置时为匿名用户。"
+  setting_pull_request_issue_notes: "历史说明"
+  text_pull_request_issue_notes: "当拉取请求被创建或可供审查、被批准、被请求修改、被合并或未合并即关闭时，向关联的问题添加说明。批准和修改请求需要 GitHub 的 Webhook 事件“Pull request reviews”；GitLab 只发送批准。"
+  text_pull_request_note_ready: "%{reference} 已可供审查：%{url}"
+  text_pull_request_note_approved: "%{user} 批准了 %{reference}。"
+  text_pull_request_note_changes_requested: "%{user} 请求修改 %{reference}。"
+  text_pull_request_note_merged: "%{reference} 已合并到 %{branch}（%{sha}）。"
+  text_pull_request_note_closed: "%{reference} 未合并即被关闭。"
+  setting_pull_request_ready_status: "可供审查时的状态"
+  setting_pull_request_merged_status: "合并时的状态"
+  text_pull_request_ready_status: "拉取请求被创建（非草稿）、重新打开或标记为可供审查时，设置到关联的问题上。 仅当工作流允许机器人用户将问题改为此状态时才会更改，否则问题保持原状态。"
+  text_pull_request_merged_status: "拉取请求被合并时，在应用“用于解决问题的关键字”之后设置到关联的问题上。 仅当工作流允许机器人用户将问题改为此状态时才会更改，否则问题保持原状态。"
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: 管理拉取请求配置

@@ -42,6 +42,7 @@
 - **Detalles en tiempo real**: estado, autor, ramas, estadísticas del diff, revisores y decisión de revisión, comprobaciones de CI o pipeline, comentarios e hilos sin resolver
 - **Vinculación por URL** o automática mediante **webhooks** a partir de `#123` en el título, la descripción o el nombre de la rama
 - **Palabras clave para la corrección**: al fusionar un pull request que dice `Fixes #123` se resuelve la petición, igual que con un commit
+- **Actualizaciones opcionales de peticiones**: notas en el historial y cambios de estado cuando un pull request está listo para revisión, se revisa, se fusiona o se cierra
 - **Repositorios permitidos por proyecto**, para que los vínculos solo lleguen a los proyectos que confían en un repositorio
 - **[API REST](API.md)** (en inglés), permisos por perfil, traducido a 8 idiomas
 
@@ -103,6 +104,16 @@ GitHub y GitLab tienen cada uno su propia sección en la configuración del plug
 | Secreto del webhook | Necesario para los webhooks. Variable de entorno: `REDMINE_PR_GITHUB_WEBHOOK_SECRET` / `REDMINE_PR_GITLAB_WEBHOOK_SECRET`. |
 
 Los tokens y secretos guardados nunca se muestran y se filtran del log; deje un campo en blanco para conservar el valor o marque *Eliminar* para borrarlo. Con las variables de entorno no se guardan en la base de datos. Otras opciones: vincular referencias `#123` sin palabra clave (en caso contrario, solo `refs #123`, `fixes #123`), vincular por nombre de rama (`123-login`, `feature/123-login`, `issue-123`) y aplicar las palabras clave para la corrección de Redmine al fusionar.
+
+### Actualizaciones de peticiones
+
+Opcionales y desactivadas por defecto, en la sección *Actualizaciones de peticiones* de la configuración del plugin:
+
+| Opción | Descripción |
+| --- | --- |
+| Usuario bot | Autor de las entradas que escribe el plugin, por ejemplo por las palabras clave para la corrección. Anónimo si no se configura o está bloqueado. |
+| Notas en el historial | Una nota en las peticiones vinculadas cuando un pull request se abre o está listo para revisión, se aprueba, recibe solicitudes de cambios (con el inicio de la revisión), se fusiona (rama de destino y commit) o se cierra sin fusionar. Una vez por evento, también si se reenvía un webhook. Las aprobaciones y solicitudes de cambios requieren el evento de GitHub *Pull request reviews*; GitLab solo envía aprobaciones. |
+| Estado al estar listo para revisión, estado al fusionar | Se aplica a todas las peticiones vinculadas cuando un pull request se abre (no como borrador), se reabre o se marca como listo para revisión, y cuando se fusiona (después de las palabras clave para la corrección). Solo si el flujo de trabajo de la petición permite ese cambio al usuario bot; si no, la petición conserva su estado y solo recibe la nota. No haga administrador al usuario bot: los administradores pueden hacer cualquier transición de cualquier rol. |
 
 ### Tokens de acceso
 

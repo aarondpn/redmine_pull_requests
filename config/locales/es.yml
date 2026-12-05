@@ -95,6 +95,20 @@ es:
   text_pull_request_link_bare_refs: "En caso contrario, solo se vinculan las referencias con una palabra clave (%{keywords})."
   text_pull_request_link_branch_refs: "p. ej. 123-pagina-login, feature/123-pagina-login o issue-123"
   text_pull_request_apply_fix_keywords: "Al fusionar un pull request que contiene «fixes #123», la petición se actualiza igual que con un commit. Consulte %{link} en la configuración de repositorios."
+  label_pull_request_settings_issue_updates: "Actualizaciones de peticiones"
+  setting_pull_request_bot_user: "Usuario bot"
+  text_pull_request_bot_user: "Autor de las actualizaciones de peticiones hechas por el plugin, por ejemplo por las palabras clave para la corrección. Anónimo si está vacío."
+  setting_pull_request_issue_notes: "Notas en el historial"
+  text_pull_request_issue_notes: "Añade una nota a las peticiones vinculadas cuando un pull request se abre o está listo para revisión, se aprueba, recibe solicitudes de cambios, se fusiona o se cierra sin fusionar. Las aprobaciones y solicitudes de cambios requieren el evento de webhook de GitHub «Pull request reviews»; GitLab solo envía aprobaciones."
+  text_pull_request_note_ready: "%{reference} está listo para revisión: %{url}"
+  text_pull_request_note_approved: "%{user} aprobó %{reference}."
+  text_pull_request_note_changes_requested: "%{user} solicitó cambios en %{reference}."
+  text_pull_request_note_merged: "%{reference} se fusionó en %{branch} (%{sha})."
+  text_pull_request_note_closed: "%{reference} se cerró sin fusionar."
+  setting_pull_request_ready_status: "Estado al estar listo para revisión"
+  setting_pull_request_merged_status: "Estado al fusionar"
+  text_pull_request_ready_status: "Se aplica a las peticiones vinculadas cuando un pull request se abre (no como borrador), se reabre o se marca como listo para revisión. Solo si el flujo de trabajo permite al usuario bot cambiar la petición a este estado; si no, la petición conserva su estado."
+  text_pull_request_merged_status: "Se aplica a las peticiones vinculadas cuando un pull request se fusiona, después de las palabras clave para la corrección. Solo si el flujo de trabajo permite al usuario bot cambiar la petición a este estado; si no, la petición conserva su estado."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Administrar la configuración de pull requests
