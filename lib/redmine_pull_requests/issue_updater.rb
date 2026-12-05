@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
 module RedminePullRequests
-  # Adds a history note for a pull request Activity to the linked issues
-  # ("History notes" setting), written by the bot user. Each activity updates
+  # Updates the linked issues for a pull request Activity, as the bot user:
+  # adds a history note ("History notes" setting) and changes the status when
+  # the pull request is ready for review or merged ("Status when ..." settings)
+  # if the workflow allows the bot user that transition. Each activity updates
   # the issues once, redelivered webhooks are ignored.
   class IssueUpdater
     include Redmine::I18n
@@ -38,7 +40,19 @@ module RedminePullRequests
     private
 
     def enabled?
+      notes? || status
+    end
+
+    def notes?
       RedminePullRequests.setting?('issue_notes')
+    end
+
+    # The status for the activity, if one is set
+    def status
+      return @status if defined?(@status)
+
+      id = RedminePullRequests.settings["#{@activity.type}_status_id"] if %w(ready merged).include?(@activity.type)
+      @status = id.present? ? IssueStatus.find_by(id: id) : nil
     end
 
     # Returns true if the issue was updated. Tries again once if the issue
@@ -59,10 +73,21 @@ module RedminePullRequests
     end
 
     def change_issue(issue)
-      issue.init_journal(RedminePullRequests.bot_user, note)
-      issue.save.tap do |saved|
-        Rails.logger.warn("Issue ##{issue.id} could not be updated for #{@pull_request.reference}: #{issue.errors.full_messages}") unless saved
+      user = RedminePullRequests.bot_user
+      issue.init_journal(user, notes? ? note : nil)
+      if status && issue.status_id != status.id && issue.new_statuses_allowed_to(user).include?(status)
+        issue.status = status
       end
+      return false unless issue.status_id_changed? || notes?
+      return true if issue.save
+
+      Rails.logger.warn("Issue ##{issue.id} could not be updated for #{@pull_request.reference}: #{issue.errors.full_messages}")
+      return false unless issue.status_id_changed? && notes?
+
+      # the status can't be changed (e.g. a required field is missing), the note is still added
+      issue.reload
+      issue.init_journal(user, note)
+      issue.save
     end
 
     def note

@@ -22,7 +22,9 @@ Redmine::Plugin.register :redmine_pull_requests do
              'link_branch_refs' => '1',
              'apply_fix_keywords' => '1',
              'bot_user_id' => '',
-             'issue_notes' => '0'
+             'issue_notes' => '0',
+             'ready_status_id' => '',
+             'merged_status_id' => ''
            }
 
   project_module :pull_requests do

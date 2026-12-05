@@ -4,6 +4,7 @@
 
 - Bot user setting: the user that authors the journals of the plugin (fixing keywords), instead of Anonymous
 - History notes setting: a note on the linked issues when a pull request is opened or ready for review, approved, gets changes requested, merged or closed without merging, once per event
+- Status settings for pull requests that are ready for review and merged, applied to all linked issues when the workflow allows the bot user the change
 
 ## 1.1.1
 

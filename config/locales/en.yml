@@ -105,6 +105,10 @@ en:
   text_pull_request_note_changes_requested: "%{user} requested changes on %{reference}."
   text_pull_request_note_merged: "%{reference} was merged into %{branch} (%{sha})."
   text_pull_request_note_closed: "%{reference} was closed without merging."
+  setting_pull_request_ready_status: "Status when ready for review"
+  setting_pull_request_merged_status: "Status on merge"
+  text_pull_request_ready_status: "Set on the linked issues when a pull request is opened (not as a draft), reopened or marked ready for review. Only if the workflow allows the bot user to change the issue to this status, otherwise the issue keeps its status."
+  text_pull_request_merged_status: "Set on the linked issues when a pull request is merged, after the fixing keywords. Only if the workflow allows the bot user to change the issue to this status, otherwise the issue keeps its status."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Manage pull request settings

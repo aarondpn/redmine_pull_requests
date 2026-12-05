@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import {
-  USERS, createIssue, getJournals, login, mergeRequestPayload, pullRequestPayload, resetMockApi, reviewPayload,
+  USERS, createIssue, getIssue, getJournals, setIssueStatus, login, mergeRequestPayload, pullRequestPayload, resetMockApi, reviewPayload,
   sendGitlabWebhook, sendWebhook, setPluginSettings, uniqueNumber,
 } from './helpers.js'
 
@@ -117,6 +117,83 @@ test.describe('history notes', () => {
       await sendGitlabWebhook(request, mergeRequestPayload('open', mergedOptions))
       await sendGitlabWebhook(request, mergeRequestPayload('merge', { ...mergedOptions, state: 'merged', mergeCommitSha: SHA }))
       expect((await notes(request, merged)).at(-1)).toBe(`acme/platform/web!${mergedIid} was merged into main (01234567).`)
+    })
+  })
+})
+
+test.describe('status sync', () => {
+  // The bot user is a Developer in acme: its workflow allows New, In Progress,
+  // Resolved and Feedback => In Progress, Resolved, Feedback and Closed
+  async function withStatuses(page, { notes = true } = {}, callback) {
+    await login(page, USERS.admin)
+    await setPluginSettings(page, { issue_notes: notes, bot_user_id: 'Robo Tester', ready_status_id: 'Feedback', merged_status_id: 'Closed' })
+    try {
+      await callback()
+    } finally {
+      await setPluginSettings(page, { issue_notes: false, bot_user_id: 'Anonymous', ready_status_id: 'none', merged_status_id: 'none' })
+    }
+  }
+
+  function statusChange(journal) {
+    return journal.details.find((detail) => detail.name === 'status_id')
+  }
+
+  test('moves all linked issues along with the note', async ({ page, request }) => {
+    await withStatuses(page, {}, async () => {
+      const referenced = await createIssue(request)
+      const fixed = await createIssue(request)
+      const number = uniqueNumber()
+      const options = { number, title: 'Two issues', body: `refs #${referenced.id}, fixes #${fixed.id}` }
+      await sendWebhook(request, pullRequestPayload('opened', options))
+      for (const issue of [referenced, fixed]) expect((await getIssue(request, issue.id)).status.name).toBe('Feedback')
+
+      const [ready] = await getJournals(request, referenced.id)
+      expect(ready.notes).toBe(`acme/web#${number} is ready for review: https://github.com/acme/web/pull/${number}`)
+      expect(statusChange(ready)).toBeTruthy()
+
+      // the fixing keyword resolves, then the merge status applies to all linked issues
+      const merged = await sendWebhook(request, pullRequestPayload('closed', { ...options, state: 'closed', merged: true, mergeCommitSha: SHA }))
+      expect(await merged.json()).toMatchObject({ fixed_issues: [fixed.id], updated_issues: [referenced.id, fixed.id] })
+      for (const issue of [referenced, fixed]) expect((await getIssue(request, issue.id)).status.name).toBe('Closed')
+      expect((await getJournals(request, fixed.id)).map((journal) => journal.notes)).toEqual([
+        `acme/web#${number} is ready for review: https://github.com/acme/web/pull/${number}`,
+        `Applied in pull request acme/web#${number}.`,
+        `acme/web#${number} was merged into main (01234567).`,
+      ])
+    })
+  })
+
+  test('only notes the issue when the workflow does not allow the status', async ({ page, request }) => {
+    await withStatuses(page, {}, async () => {
+      const issue = await createIssue(request, { status: 'Rejected' })
+      const iid = uniqueNumber()
+      await sendGitlabWebhook(request, mergeRequestPayload('open', { iid, title: 'Rejected', description: `refs #${issue.id}` }))
+      expect((await getIssue(request, issue.id)).status.name).toBe('Rejected')
+      const journal = (await getJournals(request, issue.id)).at(-1)
+      expect(journal.notes).toBe(`acme/platform/web!${iid} is ready for review: https://gitlab.com/acme/platform/web/-/merge_requests/${iid}`)
+      expect(statusChange(journal)).toBeUndefined()
+    })
+  })
+
+  test('works without history notes', async ({ page, request }) => {
+    await withStatuses(page, { notes: false }, async () => {
+      const issue = await createIssue(request)
+      const options = { number: uniqueNumber(), title: 'Silent', body: `refs #${issue.id}` }
+      // a draft is not ready for review
+      await sendWebhook(request, pullRequestPayload('opened', { ...options, draft: true }))
+      expect(await getJournals(request, issue.id)).toEqual([])
+      const ready = pullRequestPayload('ready_for_review', options)
+      await sendWebhook(request, ready)
+      const [journal] = await getJournals(request, issue.id)
+      expect(journal.notes).toBeFalsy()
+      expect(journal.user.name).toBe('Robo Tester')
+      expect(statusChange(journal)).toMatchObject({ old_value: '1', new_value: String((await getIssue(request, issue.id)).status.id) })
+
+      // someone moves the issue back, a redelivery doesn't change it again
+      await setIssueStatus(request, issue.id, 'New')
+      await sendWebhook(request, ready)
+      expect((await getIssue(request, issue.id)).status.name).toBe('New')
+      expect(await getJournals(request, issue.id)).toHaveLength(2)
     })
   })
 })

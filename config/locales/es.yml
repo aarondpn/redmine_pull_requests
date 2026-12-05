@@ -105,6 +105,10 @@ es:
   text_pull_request_note_changes_requested: "%{user} solicitó cambios en %{reference}."
   text_pull_request_note_merged: "%{reference} se fusionó en %{branch} (%{sha})."
   text_pull_request_note_closed: "%{reference} se cerró sin fusionar."
+  setting_pull_request_ready_status: "Estado al estar listo para revisión"
+  setting_pull_request_merged_status: "Estado al fusionar"
+  text_pull_request_ready_status: "Se aplica a las peticiones vinculadas cuando un pull request se abre (no como borrador), se reabre o se marca como listo para revisión. Solo si el flujo de trabajo permite al usuario bot cambiar la petición a este estado; si no, la petición conserva su estado."
+  text_pull_request_merged_status: "Se aplica a las peticiones vinculadas cuando un pull request se fusiona, después de las palabras clave para la corrección. Solo si el flujo de trabajo permite al usuario bot cambiar la petición a este estado; si no, la petición conserva su estado."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Administrar la configuración de pull requests
