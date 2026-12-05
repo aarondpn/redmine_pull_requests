@@ -105,6 +105,10 @@ ja:
   text_pull_request_note_changes_requested: "%{user} が %{reference} に変更をリクエストしました。"
   text_pull_request_note_merged: "%{reference} が %{branch} にマージされました (%{sha})。"
   text_pull_request_note_closed: "%{reference} はマージされずにクローズされました。"
+  setting_pull_request_ready_status: "レビュー可能時のステータス"
+  setting_pull_request_merged_status: "マージ時のステータス"
+  text_pull_request_ready_status: "プルリクエストが作成(ドラフト以外)、再オープン、またはレビュー可能に変更されたときに、関連付けられたチケットに設定します。 ワークフローでボットユーザーにこのステータスへの変更が許可されている場合のみ。許可されていない場合、チケットのステータスは変わりません。"
+  text_pull_request_merged_status: "プルリクエストがマージされたときに、修正用キーワードの適用後、関連付けられたチケットに設定します。 ワークフローでボットユーザーにこのステータスへの変更が許可されている場合のみ。許可されていない場合、チケットのステータスは変わりません。"
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: プルリクエスト設定の管理
