@@ -10,6 +10,9 @@ module RedminePullRequests
     LINK_CHANGES = %w(title description draft work_in_progress).freeze
     # Events that change comments or pipelines of known merge requests
     DETAIL_EVENTS = ['Note Hook', 'Pipeline Hook'].freeze
+    # A user approved: "approval" while more approvals are required, otherwise
+    # "approved" (always without approval rules). GitLab sends one of them.
+    APPROVAL_ACTIONS = %w(approval approved).freeze
 
     PIPELINE_STATES = { 'success' => 'success', 'failed' => 'failure', 'canceled' => 'neutral' }.freeze
     REVIEWER_STATES = { 'approved' => 'approved', 'requested_changes' => 'changes_requested',
@@ -126,7 +129,7 @@ module RedminePullRequests
       updated_at = data['updated_at'].presence || data.dig('last_commit', 'id')
       if (%w(open reopen).include?(action) && !attributes[:draft]) || (action == 'update' && marked_ready?(payload))
         Activity.new(type: 'ready', key: "ready:#{updated_at}")
-      elsif action == 'approval'
+      elsif APPROVAL_ACTIONS.include?(action)
         user = payload.dig('user', 'username')
         Activity.new(type: 'approved', key: "approval:#{user}:#{updated_at}", user: user)
       elsif action == 'merge' && attributes[:state] == 'merged'

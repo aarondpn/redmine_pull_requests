@@ -106,12 +106,16 @@ test.describe('history notes', () => {
       const ready = mergeRequestPayload('update', { ...options, changes: { draft: { previous: true, current: false } } })
       expect(await (await sendGitlabWebhook(request, ready)).json()).toMatchObject({ updated_issues: [issue.id] })
       await sendGitlabWebhook(request, ready)
-      await sendGitlabWebhook(request, mergeRequestPayload('approval', { ...options, user: 'sidney' }))
-      await sendGitlabWebhook(request, mergeRequestPayload('approved', { ...options, user: 'sidney' }))
+      // GitLab sends "approval" while more approvals are required, otherwise "approved"
+      const approval = mergeRequestPayload('approval', { ...options, user: 'sidney' })
+      await sendGitlabWebhook(request, approval)
+      await sendGitlabWebhook(request, approval)
+      await sendGitlabWebhook(request, mergeRequestPayload('approved', { ...options, user: 'tanuki' }))
       await sendGitlabWebhook(request, mergeRequestPayload('close', { ...options, state: 'closed' }))
       expect(await notes(request, issue)).toEqual([
         `${reference} is ready for review: https://gitlab.com/acme/platform/web/-/merge_requests/${iid}`,
         `sidney approved ${reference}.`,
+        `tanuki approved ${reference}.`,
         `${reference} was closed without merging.`,
       ])
 
