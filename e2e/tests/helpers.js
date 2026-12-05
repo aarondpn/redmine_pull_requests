@@ -111,7 +111,7 @@ export async function sendGitlabWebhook(request, payload, { token = GITLAB_WEBHO
   })
 }
 
-export function mergeRequestPayload(action, { project = 'acme/platform/web', iid, title, description = '', branch = 'feature-x', state = 'opened', draft = false, user = 'tanuki', oldrev, changes } = {}) {
+export function mergeRequestPayload(action, { project = 'acme/platform/web', iid, title, description = '', branch = 'feature-x', state = 'opened', draft = false, user = 'tanuki', oldrev, changes, mergeCommitSha } = {}) {
   const now = new Date().toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC')
   return {
     object_kind: 'merge_request',
@@ -131,12 +131,13 @@ export function mergeRequestPayload(action, { project = 'acme/platform/web', iid
       created_at: now,
       updated_at: now,
       ...(oldrev ? { oldrev } : {}),
+      ...(mergeCommitSha ? { merge_commit_sha: mergeCommitSha } : {}),
     },
     ...(changes ? { changes } : {}),
   }
 }
 
-export function pullRequestPayload(action, { repo = 'acme/web', number, title, body = '', branch = 'feature/x', merged = false, state = 'open', draft = false } = {}) {
+export function pullRequestPayload(action, { repo = 'acme/web', number, title, body = '', branch = 'feature/x', merged = false, state = 'open', draft = false, mergeCommitSha } = {}) {
   const now = new Date().toISOString()
   return {
     action,
@@ -153,7 +154,9 @@ export function pullRequestPayload(action, { repo = 'acme/web', number, title, b
       user: { login: 'octocat', avatar_url: `${MOCK_API_URL}/avatars/octocat.svg` },
       merged_by: merged ? { login: 'monalisa' } : null,
       created_at: now,
+      updated_at: now,
       merged_at: merged ? now : null,
+      ...(mergeCommitSha ? { merge_commit_sha: mergeCommitSha } : {}),
       closed_at: state === 'closed' ? now : null,
       head: { ref: branch, sha: `${repo.replace('/', '-')}-${number}-sha` },
       base: { ref: 'main', repo: { full_name: repo } },
@@ -162,6 +165,15 @@ export function pullRequestPayload(action, { repo = 'acme/web', number, title, b
       deletions: 4,
       changed_files: 2,
     },
+  }
+}
+
+export function reviewPayload(action, { repo = 'acme/web', number, id, state, body = null, user = 'monalisa' } = {}) {
+  return {
+    action,
+    review: { id, state, body, user: { login: user } },
+    pull_request: { number },
+    repository: { full_name: repo },
   }
 }
 

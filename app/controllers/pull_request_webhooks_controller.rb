@@ -28,6 +28,7 @@ class PullRequestWebhooksController < ActionController::Base
     when 'pull_request'
       process_event RedminePullRequests::GithubClient.webhook_event(payload)
     else
+      update_reviewed_issues if request.headers['X-GitHub-Event'] == 'pull_request_review'
       refresh_pull_requests RedminePullRequests::GithubClient.affected_pull_requests(request.headers['X-GitHub-Event'], payload)
     end
   end
@@ -71,8 +72,18 @@ class PullRequestWebhooksController < ActionController::Base
       status: processed ? 'processed' : 'ignored',
       pull_request: processor.pull_request&.reference,
       linked_issues: processor.linked_issues.map(&:id),
-      fixed_issues: processor.fixed_issues.map(&:id)
+      fixed_issues: processor.fixed_issues.map(&:id),
+      updated_issues: processor.updated_issues.map(&:id)
     }
+  end
+
+  # Approvals and change requests of known pull requests
+  def update_reviewed_issues
+    repository, number, activity = RedminePullRequests::GithubClient.review_activity(payload)
+    return unless activity && RedminePullRequests.valid_repository?('github', repository) && number.is_a?(Integer)
+
+    pull_request = PullRequest.in_repository('github', repository).find_by(number: number)
+    RedminePullRequests::IssueUpdater.new(pull_request, activity).update if pull_request
   end
 
   def refresh_pull_requests(scope)

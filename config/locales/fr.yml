@@ -98,6 +98,13 @@ fr:
   label_pull_request_settings_issue_updates: "Mises à jour des demandes"
   setting_pull_request_bot_user: "Utilisateur robot"
   text_pull_request_bot_user: "Auteur des mises à jour de demandes faites par le plugin, par exemple par les mots-clés de résolution. Anonyme si vide."
+  setting_pull_request_issue_notes: "Notes d'historique"
+  text_pull_request_issue_notes: "Ajoute une note aux demandes liées quand une pull request est ouverte ou prête pour la revue, approuvée, reçoit des demandes de modifications, est fusionnée ou fermée sans fusion. Les approbations et demandes de modifications nécessitent l'événement de webhook GitHub « Pull request reviews » ; GitLab n'envoie que les approbations."
+  text_pull_request_note_ready: "%{reference} est prête pour la revue : %{url}"
+  text_pull_request_note_approved: "%{user} a approuvé %{reference}."
+  text_pull_request_note_changes_requested: "%{user} a demandé des modifications sur %{reference}."
+  text_pull_request_note_merged: "%{reference} a été fusionnée dans %{branch} (%{sha})."
+  text_pull_request_note_closed: "%{reference} a été fermée sans fusion."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Gérer la configuration des pull requests
