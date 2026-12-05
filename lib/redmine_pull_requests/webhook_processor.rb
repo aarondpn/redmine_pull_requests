@@ -2,7 +2,8 @@
 
 module RedminePullRequests
   # Handles a pull/merge request WebhookEvent: keeps linked pull requests up to
-  # date, links newly referenced issues and applies fixing keywords on merge.
+  # date, links newly referenced issues, applies fixing keywords on merge and
+  # updates the linked issues for the activity (see IssueUpdater).
   # Only issues of projects that allow the repository are linked or fixed.
   class WebhookProcessor
     include Redmine::I18n
@@ -10,12 +11,13 @@ module RedminePullRequests
     # References processed per event, the rest is ignored
     MAX_REFERENCES = 50
 
-    attr_reader :pull_request, :linked_issues, :fixed_issues
+    attr_reader :pull_request, :linked_issues, :fixed_issues, :updated_issues
 
     def initialize(event)
       @event = event
       @linked_issues = []
       @fixed_issues = []
+      @updated_issues = []
     end
 
     # Concurrent deliveries for a new pull request (e.g. "opened" and
@@ -39,6 +41,7 @@ module RedminePullRequests
     def process_event
       @linked_issues = []
       @fixed_issues = []
+      @updated_issues = []
       @pull_request = PullRequest.find_or_initialize_by_reference(@event.provider, @event.repository, @event.number)
       @pull_request.assign_attributes(@event.attributes)
       # the name as used by GitHub/GitLab, a manual link may differ in case
@@ -60,6 +63,7 @@ module RedminePullRequests
       end
 
       apply_fixes(issues, refs) if @event.merge && @pull_request.merged?
+      @updated_issues = IssueUpdater.new(@pull_request, @event.activity).update
       # Loads details missing in the payload (reviews, checks, ...)
       RefreshJob.enqueue([@pull_request]) if @event.refresh
       true
@@ -79,16 +83,8 @@ module RedminePullRequests
       end
     end
 
-    # Issues of active projects with the module enabled that allow the
-    # repository (Project settings » Pull requests)
     def referenced_issues(ids)
-      return [] if ids.empty?
-
-      issues = Issue.joins(:project).where(id: ids).
-        where(projects: { status: Project::STATUS_ACTIVE }).
-        where(project_id: EnabledModule.where(name: 'pull_requests').select(:project_id)).to_a
-      allowed = PullRequestProjectSetting.allowed_project_ids(issues.map(&:project_id).uniq, @event.provider, @event.repository)
-      issues.select { |issue| allowed.include?(issue.project_id) }
+      RedminePullRequests.allowed_issues(ids, @event.provider, @event.repository)
     end
 
     # Mirrors Changeset#fix_issue: applies the matching rule of the
@@ -103,7 +99,7 @@ module RedminePullRequests
       end
       return false unless rule
 
-      issue.init_journal(User.anonymous,
+      issue.init_journal(RedminePullRequests.bot_user,
                          ll(Setting.default_language, :"text_status_changed_by_#{@pull_request.kind}", @pull_request.reference))
       issue.assign_attributes rule.slice(*Issue.attribute_names)
       return false unless issue.changes.any?

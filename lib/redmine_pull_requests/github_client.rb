@@ -85,10 +85,39 @@ module RedminePullRequests
         branch: data.dig('head', 'ref').to_s,
         link: LINK_ACTIONS.include?(payload['action']),
         merge: payload['action'] == 'closed' && attrs[:state] == 'merged',
-        refresh: true
+        refresh: true,
+        activity: activity(payload['action'], data, attrs)
       )
     rescue TypeError
       raise InvalidPayload, 'invalid pull_request'
+    end
+
+    # Opened / ready for review, merged or closed. The keys stay the same when
+    # GitHub redelivers the webhook.
+    def self.activity(action, data, attrs)
+      if action == 'ready_for_review' || (%w(opened reopened).include?(action) && !attrs[:draft])
+        Activity.new(type: 'ready', key: "ready:#{data['updated_at'] || "#{action}:#{attrs[:head_sha]}"}")
+      elsif action == 'closed' && attrs[:state] == 'merged'
+        Activity.new(type: 'merged', key: 'merged', sha: data['merge_commit_sha'].presence || attrs[:head_sha])
+      elsif action == 'closed'
+        Activity.new(type: 'closed', key: "closed:#{data['closed_at']}")
+      end
+    end
+
+    # "pull_request_review" event payload => [repository, number, Activity] for
+    # approvals and change requests, nil for other reviews
+    def self.review_activity(payload)
+      review = payload['review']
+      return unless payload['action'] == 'submitted' && review.is_a?(Hash) && review['id']
+
+      type = REVIEW_STATES[review['state'].to_s.upcase]
+      return unless %w(approved changes_requested).include?(type)
+
+      [payload.dig('repository', 'full_name'), payload.dig('pull_request', 'number'),
+       Activity.new(type: type, key: "review:#{review['id']}", user: review.dig('user', 'login'),
+                    body: type == 'changes_requested' ? review['body'] : nil)]
+    rescue TypeError
+      nil
     end
 
     # Pull requests affected by a review, comment or checks event

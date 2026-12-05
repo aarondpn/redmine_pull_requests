@@ -54,3 +54,21 @@
                            link: link_to(l(:setting_commit_fix_keywords), settings_path(tab: 'repositories'))).html_safe %></em>
   </p>
 </fieldset>
+
+<fieldset class="box tabular" id="pull-request-settings-issue-updates">
+  <legend><%= l(:label_pull_request_settings_issue_updates) %></legend>
+  <p>
+    <%= label_tag 'settings_bot_user_id', l(:setting_pull_request_bot_user) %>
+    <%= select_tag 'settings[bot_user_id]',
+                   options_for_select([[l(:label_user_anonymous), '']] + User.active.sorted.map { |user| [user.name, user.id.to_s] },
+                                      settings['bot_user_id'].to_s),
+                   id: 'settings_bot_user_id' %>
+    <em class="info"><%= l(:text_pull_request_bot_user) %></em>
+  </p>
+  <p>
+    <%= label_tag 'settings_issue_notes', l(:setting_pull_request_issue_notes) %>
+    <%= hidden_field_tag 'settings[issue_notes]', '0', id: nil %>
+    <%= check_box_tag 'settings[issue_notes]', '1', settings['issue_notes'].to_s == '1', id: 'settings_issue_notes' %>
+    <em class="info"><%= l(:text_pull_request_issue_notes) %></em>
+  </p>
+</fieldset>

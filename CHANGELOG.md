@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Bot user setting: the user that authors the journals of the plugin (fixing keywords), instead of Anonymous
+- History notes setting: a note on the linked issues when a pull request is opened or ready for review, approved, gets changes requested, merged or closed without merging, once per event
+
 ## 1.1.1
 
 - Simplified Chinese: open pull requests are shown as 已开启, the opening time as 创建

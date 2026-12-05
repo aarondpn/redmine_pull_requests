@@ -15,6 +15,7 @@ class PullRequest < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRec
 
   has_many :issue_pull_requests, dependent: :delete_all
   has_many :issues, through: :issue_pull_requests
+  has_many :activities, class_name: 'PullRequestActivity', dependent: :delete_all
 
   validates :provider, inclusion: { in: RedminePullRequests::PROVIDERS }
   validates :repository, :number, :url, presence: true

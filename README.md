@@ -104,6 +104,15 @@ GitHub and GitLab each have their own section in the plugin settings:
 
 Stored tokens and secrets are never shown and are filtered from the log; leave a field blank to keep it or tick *Remove* to clear it. Environment variables keep them out of the database. Further options: link plain `#123` references (otherwise only `refs #123`, `fixes #123`), link by branch name (`123-login`, `feature/123-login`, `issue-123`) and apply Redmine's fixing keywords on merge.
 
+### Issue updates
+
+Optional, off by default, in the *Issue updates* section of the plugin settings:
+
+| Setting | Description |
+| --- | --- |
+| Bot user | Author of the journals the plugin writes, e.g. for fixing keywords. Anonymous if not set or locked. |
+| History notes | A note on the linked issues when a pull request is opened or ready for review, approved, gets changes requested (with the start of the review), merged (target branch and commit) or closed without merging. Once per event, also when a webhook is redelivered. Approvals and change requests need the GitHub event *Pull request reviews*; GitLab only sends approvals. |
+
 ### Access tokens
 
 The plugin only reads from GitHub and GitLab.
