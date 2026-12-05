@@ -95,6 +95,9 @@ de:
   text_pull_request_link_bare_refs: "Sonst werden nur Referenzen mit Schlüsselwort verknüpft (%{keywords})."
   text_pull_request_link_branch_refs: "z. B. 123-login-seite, feature/123-login-seite oder issue-123"
   text_pull_request_apply_fix_keywords: "Wird ein Pull Request mit „fixes #123“ gemergt, wird das Ticket wie bei einem Commit aktualisiert. Siehe %{link} in den Repository-Einstellungen."
+  label_pull_request_settings_issue_updates: "Ticket-Aktualisierungen"
+  setting_pull_request_bot_user: "Bot-Benutzer"
+  text_pull_request_bot_user: "Autor der Ticket-Aktualisierungen durch das Plugin, z. B. durch Status-Schlüsselwörter. Ohne Auswahl: Anonym."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Pull-Request-Einstellungen verwalten

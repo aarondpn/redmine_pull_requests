@@ -95,6 +95,9 @@ en:
   text_pull_request_link_bare_refs: "Otherwise only references with a keyword are linked (%{keywords})."
   text_pull_request_link_branch_refs: "e.g. 123-login-page, feature/123-login-page or issue-123"
   text_pull_request_apply_fix_keywords: "When a pull request referencing \"fixes #123\" is merged, the issue is updated like by a commit. See %{link} in the repository settings."
+  label_pull_request_settings_issue_updates: "Issue updates"
+  setting_pull_request_bot_user: "Bot user"
+  text_pull_request_bot_user: "Author of the issue updates made by the plugin, e.g. by fixing keywords. Anonymous if not set."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Manage pull request settings

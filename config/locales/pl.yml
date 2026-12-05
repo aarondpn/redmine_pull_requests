@@ -107,6 +107,9 @@ pl:
   text_pull_request_link_bare_refs: "W przeciwnym razie powiązywane są tylko odwołania poprzedzone słowem kluczowym (%{keywords})."
   text_pull_request_link_branch_refs: "np. 123-strona-logowania, feature/123-strona-logowania lub issue-123"
   text_pull_request_apply_fix_keywords: "Gdy zostanie scalony pull request z odwołaniem „fixes #123”, zagadnienie zostanie zaktualizowane tak jak w przypadku commita. Zobacz opcję „%{link}” w ustawieniach (zakładka Repozytoria)."
+  label_pull_request_settings_issue_updates: "Aktualizacje zagadnień"
+  setting_pull_request_bot_user: "Użytkownik-bot"
+  text_pull_request_bot_user: "Autor aktualizacji zagadnień wprowadzanych przez wtyczkę, np. przez słowa zmieniające status. Jeśli nie ustawiono: Anonimowy."
 
   # Repository allow-list, limits and stored secrets
   permission_manage_pull_request_settings: Zarządzanie ustawieniami pull requestów

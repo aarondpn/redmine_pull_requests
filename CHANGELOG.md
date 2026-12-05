@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Bot user setting: the user that authors the journals of the plugin (fixing keywords), instead of Anonymous
+
 ## 1.1.1
 
 - Simplified Chinese: open pull requests are shown as 已开启, the opening time as 创建
