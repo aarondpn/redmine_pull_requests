@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 - Multiple GitHub and GitLab instances in plugin settings, each with its own URL, API URL, access token, and webhook URL/secret
 - Per-project connections (*Project » Settings » Pull requests*) to a GitHub owner/repository or GitLab group/project, with isolated webhook secrets, optional access tokens, subproject inheritance, and setup links
