@@ -37,6 +37,8 @@ class PullRequest < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRec
   # or a lagging API response says otherwise, as long as the merge is trusted
   # (see #keep_merge?)
   before_save :keep_merge, if: :keep_merge?
+  after_save :delete_unproven_links
+  after_save { @forgotten = false }
 
   # Columns that aren't details of the pull request on GitHub or GitLab
   RECORD_COLUMNS = %w(id instance_id provider repository number url created_at updated_at merge_fixes_applied_at
@@ -68,17 +70,23 @@ class PullRequest < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRec
   # the delivery isn't stored then (see RedminePullRequests::WebhookProcessor),
   # so the project still sees the pull request change.
   def client(project: nil, connection: nil)
+    (token_source(project: project, connection: connection) || instance).client
+  end
+
+  # The connection whose access token #client uses, nil for the instance's
+  def token_source(project: nil, connection: nil)
     if project || connection
       source = PullRequestConnection.token_for(instance, repository, project: project, preferred: connection)
     end
     source ||= PullRequestConnection.linked_to(self).first if connection && persisted?
-    (source || instance).client
+    source
   end
 
   # Loads the details from the API of its instance without saving them, see
   # #client for the token
   def fetch_details(project: nil, connection: nil)
-    assign_verified_details(client(project: project, connection: connection).fetch(repository, number))
+    source = token_source(project: project, connection: connection)
+    assign_verified_details((source || instance).client.fetch(repository, number), source: source)
   end
 
   # Invariant: details that only arrived with the payload of a project's
@@ -95,7 +103,18 @@ class PullRequest < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRec
   # instance. Details of a pull request that isn't verified are replaced
   # completely, also those the source doesn't send (e.g. the author of a
   # GitLab "update" event).
-  def assign_verified_details(attributes)
+  #
+  # +source+ is the connection whose access token read the details, nil for
+  # the instance (its token or its webhook). The links of a pull request that
+  # wasn't verified were made by a project's webhook without proof that its
+  # project can read the pull request. When the token of a connection is the
+  # first to verify it, the links to issues that connection doesn't reach are
+  # removed with the next save, unless the instance can read the pull request
+  # as well: otherwise a project could link the pull requests of a repository
+  # by their numbers and wait for another project's token to load them.
+  def assign_verified_details(attributes, source: nil)
+    @verified_source = source
+    @unproven_link_ids = source && persisted? && !verified? ? unproven_link_ids(source) : nil
     reset_details unless verified?
     assign_attributes(attributes.except(:url, 'url'))
     self.verified = true
@@ -105,8 +124,13 @@ class PullRequest < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRec
 
   # Assigns details of the payload of +connection+'s webhook. They replace
   # those another connection's payload left, they add to verified ones.
-  def assign_payload_details(attributes, connection)
-    reset_details unless verified? || payload_connection_id == connection.id
+  # With +forget+ they replace verified ones as well, a verified merge
+  # included: for a pull request no issue is linked to any more, whose details
+  # may have been read with a token the connection's project can't use.
+  def assign_payload_details(attributes, connection, forget: false)
+    @forgotten = forget
+    @verified_source = @unproven_link_ids = nil
+    reset_details unless !forget && (verified? || payload_connection_id == connection.id)
     assign_attributes(attributes.except(:url, 'url'))
     self.verified = false
     self.payload_connection_id = connection.id
@@ -117,6 +141,7 @@ class PullRequest < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRec
   # connection whose payload is assigned now (a delayed delivery of the same
   # webhook), not if another source says otherwise
   def keep_merge?
+    return false if @forgotten
     return false unless persisted? && will_save_change_to_state? && state_in_database == 'merged'
 
     verified_in_database ||
@@ -238,7 +263,7 @@ class PullRequest < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRec
 
     existing = PullRequest.find_or_initialize_by_reference(instance, repository, number)
     details = attributes.except('id', 'created_at', 'updated_at', 'verified', 'payload_connection_id').compact
-    existing.assign_verified_details(details)
+    existing.assign_verified_details(details, source: @verified_source)
     existing.save!
     existing
   end
@@ -262,6 +287,29 @@ class PullRequest < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRec
   end
 
   private
+
+  # Ids of the links to issues that +source+ doesn't reach, none if the
+  # instance can read the pull request (see #assign_verified_details)
+  def unproven_link_ids(source)
+    ids = issue_pull_requests.joins(:issue).where.not(issues: { project_id: source.project_ids }).pluck(:id)
+    return if ids.empty?
+
+    instance.client.fetch(repository, number)
+    nil
+  rescue RedminePullRequests::Client::Error
+    ids
+  end
+
+  def delete_unproven_links
+    ids = @unproven_link_ids
+    @unproven_link_ids = nil
+    return if ids.blank?
+
+    IssuePullRequest.where(id: ids).delete_all
+    issue_pull_requests.reset
+    Rails.logger.info("[redmine_pull_requests] #{reference}: removed #{ids.size} link(s) made by a project webhook " \
+                      "whose project could not read the pull request")
+  end
 
   # Back to the defaults of the columns, before the first verified details
   def reset_details

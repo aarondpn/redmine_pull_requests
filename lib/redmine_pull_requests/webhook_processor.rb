@@ -21,7 +21,11 @@ module RedminePullRequests
   # A pull request that is linked to issues outside the connection's reach is
   # only linked to the connection's issues once the token of the connection's
   # project, or else the instance's, could read it: the connection can't
-  # attach its issues to read what other projects' tokens loaded.
+  # attach its issues to read what other projects' tokens loaded. For the
+  # same reason the links it made to a pull request that wasn't verified are
+  # removed when another project's token is the first to read it (see
+  # PullRequest#assign_verified_details), and a known pull request without
+  # links starts over with the payload (#orphan?).
   #
   # A pull request opened from a branch that was created from an issue
   # (PullRequestBranch) is linked to that issue, whatever the branch name
@@ -71,8 +75,9 @@ module RedminePullRequests
       @pull_request = PullRequest.find_or_initialize_by_reference(@event.instance, @event.repository, @event.number)
       @project_ids = @connection&.project_ids
       shared = shared?
-      store = store_payload?(shared)
-      assign_payload
+      orphan = orphan?
+      store = orphan || store_payload?(shared)
+      assign_payload(forget: orphan)
       # the name as used by GitHub/GitLab, a manual link may differ in case
       @pull_request.repository = @event.repository
 
@@ -135,9 +140,16 @@ module RedminePullRequests
       !shared && !(@pull_request.persisted? && @pull_request.verified? && @pull_request.merged?)
     end
 
-    def assign_payload
+    # A known pull request of a project's webhook event that no issue is
+    # linked to any more: its details may have been read with the token of
+    # another project, the payload replaces them all like for a new one
+    def orphan?
+      !!@connection && @pull_request.persisted? && !@pull_request.issue_pull_requests.exists?
+    end
+
+    def assign_payload(forget: false)
       if @connection
-        @pull_request.assign_payload_details(@event.attributes, @connection)
+        @pull_request.assign_payload_details(@event.attributes, @connection, forget: forget)
       else
         @pull_request.assign_verified_details(@event.attributes)
       end
@@ -159,11 +171,11 @@ module RedminePullRequests
     # if one of them could read it.
     def read_details
       source = PullRequestConnection.token_for(@event.instance, @pull_request.repository, preferred: @connection)
-      [source&.client, @event.instance.client].compact.each do |client|
-        attributes = client.fetch(@pull_request.repository, @pull_request.number)
+      [source, @event.instance].compact.each do |reader|
+        attributes = reader.client.fetch(@pull_request.repository, @pull_request.number)
         # restore verified DB fields (e.g. reviews/checks) before overlaying API details
         @pull_request.reload if @pull_request.persisted?
-        @pull_request.assign_verified_details(attributes)
+        @pull_request.assign_verified_details(attributes, source: (reader if reader.is_a?(PullRequestConnection)))
         return true
       rescue Client::Error => e
         Rails.logger.info("[redmine_pull_requests] #{@pull_request.reference} could not be read for #{@connection}: #{e.message}")

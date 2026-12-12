@@ -579,7 +579,7 @@ test.describe('payloads of project webhooks', () => {
     expect(await linkedIssueIds(request, number, [acmeIssue, issue])).toEqual([acmeIssue.id, issue.id])
   })
 
-  test('a project without a token still sees the pull request change once another project linked it', async ({ page, request }) => {
+  test("links nobody proved are removed once another project's token reads the pull request", async ({ page, request }) => {
     // the orbit namespace is only readable with the orbit token, not with the instance's
     const { connection, issue } = await setUp(page, request, { path: 'orbit/app' })
     const other = await createProject(request)
@@ -587,17 +587,88 @@ test.describe('payloads of project webhooks', () => {
     const otherIssue = await createIssue(request, { project: other.identifier })
     const number = uniqueNumber()
     const reference = `orbit/app#${number}`
-    const options = { repo: 'orbit/app', number, title: 'Orbit' }
-    await updateGithubPullRequest(request, reference, { title: 'Orbit' })
+    const options = { repo: 'orbit/app', number, title: 'Guessed' }
+    await updateGithubPullRequest(request, reference, { title: 'Secret plans' })
+    // a project without a token claims the number, its payload is all it has
     expect(await (await sendWebhook(request, pullRequestPayload('opened', { ...options, body: refs(issue) }), connection)).json())
       .toMatchObject({ linked_issues: [issue.id] })
+    expect((await pullRequestOf(request, issue, reference)).title).toBe('Guessed')
+
+    // the other project's token reads the pull request: what it loads is not for the first project
     expect(await (await sendWebhook(request, pullRequestPayload('edited', { ...options, body: refs(otherIssue) }), otherConnection)).json())
       .toMatchObject({ linked_issues: [otherIssue.id] })
+    expect((await pullRequestOf(request, otherIssue, reference)).title).toBe('Secret plans')
+    expect(await linkedIssueIds(request, number, [issue, otherIssue])).toEqual([otherIssue.id])
 
-    // the payload isn't stored any more, the pull request is reloaded with the other project's token
-    await updateGithubPullRequest(request, reference, { title: 'Orbit, renamed' })
-    await sendWebhook(request, pullRequestPayload('edited', { ...options, title: 'Orbit, renamed', body: refs(issue) }), connection)
-    await expect.poll(async () => (await pullRequestOf(request, issue, reference)).title, { timeout: 15_000 }).toBe('Orbit, renamed')
+    // and it can't link the pull request again without a token that reads it
+    expect(await (await sendWebhook(request, pullRequestPayload('edited', { ...options, body: refs(issue) }), connection)).json())
+      .toMatchObject({ status: 'processed', linked_issues: [] })
+    await new Promise((resolve) => setTimeout(resolve, 5000)) // a refresh job would have run by now
+    expect(await linkedIssueIds(request, number, [issue, otherIssue])).toEqual([otherIssue.id])
+  })
+
+  test('also when the other project links the merge request by URL or creates it', async ({ page, request }) => {
+    const { connection, issue } = await setUp(page, request, { instance: 'GitLab', path: 'orbit' })
+    const other = await createProject(request)
+    await setAllowedRepositories(page, other, 'gitlab:orbit/**')
+    await createConnection(page, other, { instance: 'GitLab', path: 'orbit/platform', token: ORBIT_GITLAB_TOKEN })
+    const otherIssue = await createIssue(request, { project: other.identifier })
+    const iid = uniqueNumber()
+    const reference = `orbit/platform/web!${iid}`
+    await updateGitlabMergeRequest(request, reference, { title: 'Secret dashboards' })
+    const forged = mergeRequestPayload('open', { project: 'orbit/platform/web', iid, title: 'Guessed', description: refs(issue) })
+    expect(await (await sendGitlabWebhook(request, forged, { url: connection.webhook, token: connection.secret })).json())
+      .toMatchObject({ linked_issues: [issue.id] })
+
+    const linked = await request.post(`/issues/${otherIssue.id}/pull_requests.json`, {
+      headers: { 'X-Redmine-API-Key': API_KEYS.dev },
+      data: { pull_request: { url: `https://gitlab.com/orbit/platform/web/-/merge_requests/${iid}` } },
+    })
+    expect(linked.status()).toBe(201)
+    expect((await linked.json()).pull_requests[0]).toMatchObject({ reference, title: 'Secret dashboards' })
+    expect(await linkedIssueIds(request, iid, [issue, otherIssue])).toEqual([otherIssue.id])
+  })
+
+  test('links stay if the instance can read the pull request as well', async ({ page, request }) => {
+    const { connection, issue } = await setUp(page, request)
+    const other = await createProject(request)
+    const otherConnection = await createConnection(page, other, { path: 'acme/web', token: 'e2e-github-token' })
+    const otherIssue = await createIssue(request, { project: other.identifier })
+    const number = uniqueNumber()
+    const reference = `acme/web#${number}`
+    await updateGithubPullRequest(request, reference, { title: 'Real title' })
+    await sendWebhook(request, pullRequestPayload('opened', { number, title: 'Payload title', body: refs(issue) }), connection)
+    expect(await (await sendWebhook(request, pullRequestPayload('edited', { number, title: 'Payload title', body: refs(otherIssue) }), otherConnection)).json())
+      .toMatchObject({ linked_issues: [otherIssue.id] })
+    expect(await linkedIssueIds(request, number, [issue, otherIssue])).toEqual([issue.id, otherIssue.id])
+    expect((await pullRequestOf(request, issue, reference)).title).toBe('Real title')
+  })
+
+  test("a pull request nobody links any more starts over, without what another project's token loaded", async ({ page, request }) => {
+    const { connection, issue } = await setUp(page, request, { path: 'orbit/app' })
+    const other = await createProject(request)
+    const otherConnection = await createConnection(page, other, { path: 'orbit/app', token: 'e2e-orbit-github-token' })
+    const otherIssue = await createIssue(request, { project: other.identifier })
+    const number = uniqueNumber()
+    const reference = `orbit/app#${number}`
+    const options = { repo: 'orbit/app', number }
+    const mergedAt = new Date().toISOString()
+    await updateGithubPullRequest(request, reference, {
+      title: 'Secret plans', state: 'closed', merged: true, merged_at: mergedAt, closed_at: mergedAt, merged_by: { login: 'hubot' },
+      reviews: [{ user: { login: 'monalisa' }, state: 'APPROVED' }],
+    })
+    await sendWebhook(request, pullRequestPayload('opened', { ...options, title: 'Secret plans', body: refs(otherIssue) }), otherConnection)
+    // loaded with the other project's token: merged, with its reviewers
+    await expect.poll(async () => (await pullRequestOf(request, otherIssue, reference)).state, { timeout: 15_000 }).toBe('merged')
+    const verified = await pullRequestOf(request, otherIssue, reference)
+    expect(verified.reviewers.map((reviewer) => reviewer.login)).toEqual(['monalisa'])
+    expect((await request.delete(`/issues/${otherIssue.id}/pull_requests/${verified.id}.json`, { headers: admin })).ok()).toBeTruthy()
+
+    const guessed = pullRequestPayload('edited', { ...options, title: 'Guessed', body: refs(issue) })
+    expect(await (await sendWebhook(request, guessed, connection)).json()).toMatchObject({ linked_issues: [issue.id] })
+    const adopted = await pullRequestOf(request, issue, reference)
+    expect(adopted).toMatchObject({ title: 'Guessed', state: 'open', merged_on: null, reviewers: [] })
+    expect(adopted.merged_by).toBeUndefined()
   })
 })
 

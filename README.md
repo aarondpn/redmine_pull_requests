@@ -134,7 +134,7 @@ In *Project » Settings » Pull requests*, project managers can connect a projec
 | Instance | Configured GitHub or GitLab instance (cannot be changed after creation). |
 | Path | GitHub `owner` or `owner/repo`; GitLab `group`, `group/subgroup`, or `group/project`. |
 | Include subprojects | Extends the connection (webhook and token) to active subprojects with the module enabled. |
-| Access token | Optional token used instead of the instance token for covered repositories (required to create branches). |
+| Access token | Optional token used instead of the instance token for covered repositories (required to create branches). For private repositories the instance token can't read, give every connected project its own: details loaded with one project's token are not shown to projects that couldn't read the pull request themselves. |
 | Webhook secret | Auto-generated and shown once if left blank. |
 
 - Each connection gets its own webhook URL (`/pull_requests/hooks/<key>`), setup guide, and prefilled GitHub/GitLab token links.

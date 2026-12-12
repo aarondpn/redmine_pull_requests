@@ -29,13 +29,13 @@ module RedminePullRequests
     # during the API requests, which can take seconds (the async adapter runs
     # jobs in threads that share Redmine's connection pool).
     def perform(pull_request_id, requested_at, connection_id = nil)
-      pull_request, previous, client = with_connection { claim(pull_request_id, Time.at(requested_at), connection_id) }
+      pull_request, previous, client, source = with_connection { claim(pull_request_id, Time.at(requested_at), connection_id) }
       return unless pull_request
 
       begin
         attributes = client.fetch(pull_request.repository, pull_request.number)
         with_connection do
-          pull_request.reload.assign_verified_details(attributes)
+          pull_request.reload.assign_verified_details(attributes, source: source)
           pull_request.save!
         end
       rescue Client::Error, ActiveRecord::RecordInvalid => e
@@ -47,22 +47,24 @@ module RedminePullRequests
     private
 
     # Claims the refresh: jobs for deliveries before this point are skipped.
-    # Returns the pull request, its previous synced_at and the API client, or
-    # nil. A connection deleted in the meantime leaves the instance's token.
+    # Returns the pull request, its previous synced_at, the API client and the
+    # connection whose token it uses (nil for the instance's), or nil. A
+    # connection deleted in the meantime leaves the instance's token.
     def claim(pull_request_id, requested_at, connection_id)
       Setting.check_cache
       pull_request = PullRequest.includes(:instance).find_by(id: pull_request_id)
       return unless pull_request&.instance
 
       connection = PullRequestConnection.find_by(id: connection_id) if connection_id
-      client = pull_request.client(connection: connection)
+      source = pull_request.token_source(connection: connection)
+      client = (source || pull_request.instance).client
       return unless client.token?
 
       previous = pull_request.synced_at
       claimed = PullRequest.where(id: pull_request.id).
         where('synced_at IS NULL OR synced_at < ?', requested_at).
         update_all(synced_at: Time.now)
-      [pull_request, previous, client] unless claimed.zero?
+      [pull_request, previous, client, source] unless claimed.zero?
     end
 
     def with_connection(&block)

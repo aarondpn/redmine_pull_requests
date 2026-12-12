@@ -148,7 +148,7 @@ module RedminePullRequests
       attributes = client.create_merge_request(repository, source: name, target: base, title: title, description: description)
       pull_request = PullRequest.find_or_initialize_by_reference(instance, attributes[:repository], attributes[:number])
       # the merge request GitLab just created: replaces whatever a project's webhook may have sent for its number
-      pull_request.assign_verified_details(attributes.except(:number))
+      pull_request.assign_verified_details(attributes.except(:number), source: connection)
       @pull_request = pull_request.save_or_merge!
       # removes the branch from the issue (PullRequestBranch.resolve)
       @pull_request.link_issue(issue, user: user)
