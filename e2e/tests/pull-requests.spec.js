@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import {
-  USERS, createIssue, getIssue, linkPullRequests, login, mergeRequestPayload, panel, pullRequestPayload,
+  USERS, createIssue, getIssue, instanceRow, linkPullRequests, login, mergeRequestPayload, panel, pullRequestPayload,
   reloadUntil, resetMockApi, sendGitlabWebhook, sendWebhook, uniqueNumber, updateGithubPullRequest,
   updateGitlabMergeRequest,
 } from './helpers.js'
@@ -369,12 +369,18 @@ test.describe('GitHub webhook', () => {
     await expect(panel(page).locator('.pr')).toHaveCount(0)
   })
 
-  test('rejects pull requests with unsafe URLs', async ({ request }) => {
+  test('ignores the URL of the payload', async ({ page, request }) => {
     const issue = await createIssue(request)
     const payload = pullRequestPayload('opened', { number: 906, title: 'XSS', body: `refs #${issue.id}` })
     payload.pull_request.html_url = 'javascript:alert(document.cookie)'
     const response = await sendWebhook(request, payload)
-    expect(response.status()).toBe(422)
+    expect(await response.json()).toMatchObject({ status: 'processed', linked_issues: [issue.id] })
+
+    // the URL is built from the instance's URL, the repository and the number
+    await login(page, USERS.dev)
+    await page.goto(`/issues/${issue.id}`)
+    await expect(panel(page).locator('.pr-card__title a').first()).toHaveAttribute('href', 'https://github.com/acme/web/pull/906')
+    await expect(panel(page).locator('a[href^="javascript"]')).toHaveCount(0)
   })
 
   test('marks pull requests closed without merging', async ({ page, request }) => {
@@ -639,14 +645,25 @@ test.describe('reviews, checks and comments', () => {
 })
 
 test.describe('administration', () => {
-  test('plugin settings show the webhook URL', async ({ page, baseURL }) => {
+  test('plugin settings list the instances with their webhook URLs', async ({ page, baseURL }) => {
     await login(page, USERS.admin)
     await page.goto('/settings/plugin/redmine_pull_requests')
-    await expect(page.locator('.pr-webhook-url')).toHaveText([
-      new URL('/pull_requests/github/webhook', baseURL).href, new URL('/pull_requests/gitlab/webhook', baseURL).href,
-    ])
-    await expect(page.locator('#settings_gitlab_api_url')).toHaveValue('http://mock-api:4010/api/v4')
-    await expect(page.locator('#settings_github_api_url')).toHaveValue('http://mock-api:4010')
+    const webhook = new RegExp(`^${new URL('/pull_requests/webhooks/', baseURL).href}[0-9a-f]{20}$`)
+    for (const [name, url] of [['GitHub', 'https://github.com'], ['GitLab', 'https://gitlab.com']]) {
+      const row = instanceRow(page, name)
+      await expect(row.locator('.pr-instances__url')).toHaveText(url)
+      await expect(row.locator('.pr-webhook-url')).toHaveText(webhook)
+      await expect(row.locator('.pr-instances__default .icon-checked')).toHaveCount(1)
+    }
+
+    // the default instance also receives the webhooks of the old URL
+    await instanceRow(page, 'GitLab').getByRole('link', { name: 'Edit' }).click()
+    await expect(page.locator('#pull_request_instance_api_url')).toHaveValue('http://mock-api:4010/api/v4')
+    await expect(page.locator('#pull_request_instance_webhook_url')).toHaveText(webhook)
+    await expect(page.locator('p', { has: page.locator('#pull_request_instance_webhook_url') }).locator('.info').first())
+      .toHaveText(`As the default instance, it also receives the webhooks sent to ${new URL('/pull_requests/gitlab/webhook', baseURL).href}.`)
+
+    await page.goto('/settings/plugin/redmine_pull_requests')
     await expect(page.locator('#settings_link_bare_refs')).toBeChecked()
 
     await page.locator('#settings_link_branch_refs').uncheck()

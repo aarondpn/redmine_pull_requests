@@ -1,0 +1,60 @@
+<%# GitHub and GitLab instances, edited on their own pages (PullRequestInstancesController) %>
+<% instances = PullRequestInstance.sorted.to_a %>
+<% pull_request_counts = PullRequest.group(:instance_id).count %>
+<% linked_ids = IssuePullRequest.joins(:pull_request).distinct.pluck('pull_requests.instance_id') %>
+<% connection_ids = PullRequestConnection.distinct.pluck(:instance_id) %>
+<% branch_ids = PullRequestBranch.distinct.pluck(:instance_id) %>
+<% content_for :header_tags do %>
+  <%= stylesheet_link_tag 'pull_requests', plugin: 'redmine_pull_requests' %>
+  <%= javascript_include_tag 'pull_requests', plugin: 'redmine_pull_requests' %>
+<% end %>
+<fieldset class="box pr-instances" id="pull-request-instances">
+  <legend><%= l(:label_pull_request_instance_plural) %></legend>
+  <div class="contextual">
+    <% RedminePullRequests::PROVIDERS.each do |provider| %>
+      <%= link_to pull_request_icon_label('add', l(:label_pull_request_instance_new, provider: RedminePullRequests.provider_name(provider))),
+                  new_pull_request_instance_path(provider: provider), class: 'icon icon-add' %>
+    <% end %>
+  </div>
+  <p class="pr-instances__intro"><em class="info"><%= l(:text_pull_request_instances) %></em></p>
+  <% if instances.any? %>
+  <div class="autoscroll">
+  <table class="list pr-instances__list">
+    <thead>
+      <tr>
+        <th><%= l(:field_name) %></th>
+        <th><%= l(:setting_pull_request_webhook_url) %></th>
+        <th><%= l(:label_default) %></th>
+        <th><%= l(:label_pull_request_plural) %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+    <% instances.each do |instance| %>
+      <tr id="pull-request-instance-<%= instance.id %>" class="pr-instance-row" data-provider="<%= instance.provider %>">
+        <td class="name">
+          <span class="pr-instances__name"><%= pull_request_provider_icon(instance, size: 14) %><%= link_to instance.name, edit_pull_request_instance_path(instance) %></span>
+          <span class="pr-instances__url"><%= instance.web_url %></span>
+        </td>
+        <%# on one line, cut with an ellipsis if the column is too narrow; the button copies the whole URL %>
+        <td class="pr-instances__webhook">
+          <%= pull_request_copyable(pull_request_webhook_url_tag(instance, title: pull_request_webhook_url(instance)),
+                                    pull_request_webhook_url(instance), "#{instance.name}: #{l(:setting_pull_request_webhook_url)}") %>
+        </td>
+        <td class="pr-instances__default"><%= checked_image instance.is_default? %></td>
+        <td class="pr-instances__count"><%= pull_request_counts[instance.id].to_i %></td>
+        <td class="buttons">
+          <%= link_to pull_request_icon_label('edit', l(:button_edit)), edit_pull_request_instance_path(instance), class: 'icon icon-edit' %>
+          <%# a deletion that loses data is confirmed on a page of its own, see PullRequestInstancesController#destroy %>
+          <% confirm = instance.is_default? || linked_ids.include?(instance.id) || connection_ids.include?(instance.id) || branch_ids.include?(instance.id) %>
+          <%= delete_link pull_request_instance_path(instance), (confirm ? { data: {} } : {}) %>
+        </td>
+      </tr>
+    <% end %>
+    </tbody>
+  </table>
+  </div>
+  <% else %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+  <% end %>
+</fieldset>

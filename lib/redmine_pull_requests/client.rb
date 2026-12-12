@@ -6,7 +6,15 @@ require 'zlib'
 module RedminePullRequests
   # Base class for the GitHub and GitLab REST API clients
   class Client
-    class Error < StandardError; end
+    # +status+ is the HTTP status of the response, nil for network errors
+    class Error < StandardError
+      attr_reader :status
+
+      def initialize(message = nil, status: nil)
+        super(message)
+        @status = status
+      end
+    end
 
     # Lists are loaded with up to MAX_PAGES pages of 100 entries
     MAX_PAGES = 10
@@ -14,13 +22,21 @@ module RedminePullRequests
     NETWORK_ERRORS = [JSON::ParserError, SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError,
                       IOError, Net::ProtocolError, Net::HTTPBadResponse, Zlib::Error, URI::Error].freeze
 
-    def initialize(api_url: RedminePullRequests.api_url(provider), token: RedminePullRequests.token(provider))
-      @api_url = api_url.chomp('/')
-      @token = token
+    # See PullRequestInstance#client. +web_url+ is the URL of the web
+    # interface, GitLab returns avatar paths relative to it.
+    def initialize(api_url:, token: nil, web_url: nil)
+      @api_url = api_url.to_s.chomp('/')
+      @token = token.presence
+      @web_url = web_url
     end
 
     def provider
       self.class.provider
+    end
+
+    # Whether requests are made with an access token
+    def token?
+      !@token.nil?
     end
 
     # Rejects webhook payloads with unexpected repository names or numbers,
@@ -37,10 +53,11 @@ module RedminePullRequests
       canonical.is_a?(String) && canonical.casecmp?(repository) ? canonical : repository
     end
 
-    # GETs all pages of a list, +key+ is the list attribute of the response
-    def get_list(path, key: nil)
+    # GETs all pages of a list (up to +pages+), +key+ is the list attribute
+    # of the response
+    def get_list(path, key: nil, pages: MAX_PAGES)
       separator = path.include?('?') ? '&' : '?'
-      (1..MAX_PAGES).each_with_object([]) do |page, list|
+      (1..pages).each_with_object([]) do |page, list|
         data, = get("#{path}#{separator}per_page=100&page=#{page}")
         entries = key ? (data[key] if data.is_a?(Hash)) : data
         raise Error, 'invalid response' unless entries.is_a?(Array)
@@ -76,6 +93,11 @@ module RedminePullRequests
       data
     end
 
+    # POSTs JSON to a path of the API, returns the parsed response
+    def create(path, body)
+      post(@api_url + path, body)
+    end
+
     def request(method, url, body = nil)
       uri = URI.parse(url)
       raise Error, "invalid API URL #{url}" unless uri.is_a?(URI::HTTP) && uri.host
@@ -93,18 +115,35 @@ module RedminePullRequests
                                  open_timeout: 5, read_timeout: 10) do |http|
         http.request(request)
       end
-      raise Error, error_message(response) unless response.is_a?(Net::HTTPSuccess)
+      raise Error.new(error_message(response), status: response.code.to_i) unless response.is_a?(Net::HTTPSuccess)
 
       [JSON.parse(response.body), response]
     rescue *NETWORK_ERRORS => e
       raise Error, e.message
     end
 
+    # The message of an error response: GitHub's "message" with the messages
+    # of its validation "errors", GitLab's "message" (also a list or a hash of
+    # attribute errors) or OAuth "error_description" (e.g. insufficient_scope)
     def error_message(response)
-      message = JSON.parse(response.body)['message'] rescue nil
+      data = JSON.parse(response.body) rescue nil
+      message = data.is_a?(Hash) ? flatten_message(data['message']) : nil
+      if data.is_a?(Hash)
+        details = Array(data['errors']).filter_map { |error| error['message'] if error.is_a?(Hash) }
+        message = [message, *details].compact_blank.join(': ') if details.any?
+        message = message.presence || [data['error'], data['error_description']].compact_blank.join(': ')
+      end
       message = message.presence || response.message
       # GitLab messages already start with the status code ("404 Not found")
       message.to_s.start_with?(response.code) ? message : "#{response.code} #{message}"
+    end
+
+    def flatten_message(message)
+      case message
+      when Hash then message.map { |key, value| "#{key} #{Array(value).join(', ')}" }.join(', ')
+      when Array then message.map(&:to_s).join(', ')
+      else message.to_s
+      end
     end
   end
 end

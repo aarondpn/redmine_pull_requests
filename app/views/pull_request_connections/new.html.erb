@@ -1,0 +1,12 @@
+<%= pull_request_connection_title l(:label_pull_request_connection_new) %>
+
+<% if PullRequestInstance.exists? %>
+<%= labelled_form_for :pull_request_connection, @connection, url: project_pull_request_connections_path(@project), method: :post,
+                      html: { id: 'pull-request-connection-form', autocomplete: 'off' } do |f| %>
+  <%= render partial: 'pull_request_connections/form', locals: { f: f } %>
+  <%= submit_tag l(:button_create) %>
+  <%= link_to l(:button_cancel), settings_project_path(@project, tab: 'pull_requests') %>
+<% end %>
+<% else %>
+<p class="warning"><%= l(:text_pull_request_connection_no_instances) %></p>
+<% end %>

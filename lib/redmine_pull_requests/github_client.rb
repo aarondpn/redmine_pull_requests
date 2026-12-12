@@ -67,8 +67,8 @@ module RedminePullRequests
       end
     end
 
-    # Webhook "pull_request" event payload => WebhookEvent
-    def self.webhook_event(payload)
+    # Webhook "pull_request" event payload of the instance => WebhookEvent
+    def self.webhook_event(payload, instance)
       data = payload['pull_request']
       return unless data.is_a?(Hash) && ACTIONS.include?(payload['action'])
 
@@ -76,7 +76,7 @@ module RedminePullRequests
       validate_reference!(repository, data['number'])
       attrs = attributes(data)
       WebhookEvent.new(
-        provider: provider,
+        instance: instance,
         repository: repository,
         number: data['number'],
         attributes: attrs,
@@ -86,10 +86,20 @@ module RedminePullRequests
         link: LINK_ACTIONS.include?(payload['action']),
         merge: payload['action'] == 'closed' && attrs[:state] == 'merged',
         refresh: true,
-        activity: activity(payload['action'], data, attrs)
+        activity: activity(payload['action'], data, attrs),
+        fork: fork?(data, repository)
       )
     rescue TypeError
       raise InvalidPayload, 'invalid pull_request'
+    end
+
+    # The head repository is another one. GitHub sends null for a fork that
+    # was deleted; nil if the payload has no head repository at all.
+    def self.fork?(data, repository)
+      head = data['head']
+      return unless head.is_a?(Hash) && head.key?('repo')
+
+      !(head['repo'].is_a?(Hash) && head['repo']['full_name'].to_s.casecmp?(repository))
     end
 
     # Opened / ready for review, merged or closed. The keys stay the same when
@@ -120,14 +130,14 @@ module RedminePullRequests
       nil
     end
 
-    # Pull requests affected by a review, comment or checks event
-    def self.affected_pull_requests(event, payload)
+    # Pull requests of the instance affected by a review, comment or checks event
+    def self.affected_pull_requests(instance, event, payload)
       return PullRequest.none unless DETAIL_EVENTS.include?(event)
 
       repository = payload.dig('repository', 'full_name')
       raise InvalidPayload, 'invalid repository' unless RedminePullRequests.valid_repository?(provider, repository)
 
-      scope = PullRequest.in_repository(provider, repository)
+      scope = PullRequest.in_repository(instance, repository)
       numbers = [payload.dig('pull_request', 'number')]
       numbers << payload.dig('issue', 'number') if payload.dig('issue', 'pull_request')
       %w(check_run check_suite).each do |key|
@@ -156,7 +166,80 @@ module RedminePullRequests
       attributes
     end
 
+    # The repository owner/repo, or the repositories of the owner: of the
+    # organization, or of the user if the owner is none (private ones if the
+    # token belongs to the user). Without archived repositories and those the
+    # token may not push to, sorted by name, at most +limit+.
+    # [{repository:, default_branch:}]
+    def repositories(path, limit:)
+      if path.include?('/')
+        repository = repository(path)
+        return repository[:archived] ? [] : [repository.except(:archived)]
+      end
+
+      pages = (limit / 100.0).ceil
+      list =
+        begin
+          get_list("/orgs/#{ERB::Util.url_encode(path)}/repos?type=all&sort=full_name", pages: pages)
+        rescue Error => e
+          raise unless e.status == 404
+
+          user_repositories(path, pages)
+        end
+      list = list.select do |data|
+        data.is_a?(Hash) && !data['archived'] && data.dig('permissions', 'push') != false &&
+          data['full_name'].to_s.downcase.start_with?("#{path.downcase}/")
+      end
+      list.first(limit).map { |data| { repository: data['full_name'], default_branch: data['default_branch'] } }
+    end
+
+    # {repository:, default_branch:, archived:}
+    def repository(repository)
+      data, = get("/repos/#{repository}")
+      raise Error, 'invalid response' unless data.is_a?(Hash) && data['full_name'].is_a?(String)
+
+      { repository: data['full_name'], default_branch: data['default_branch'], archived: !!data['archived'] }
+    end
+
+    # Names of the repository's branches, at most +limit+
+    def branches(repository, limit:)
+      get_list("/repos/#{repository}/branches", pages: (limit / 100.0).ceil).
+        filter_map { |branch| branch['name'] if branch.is_a?(Hash) && branch['name'].is_a?(String) }.first(limit)
+    end
+
+    # Creates the branch +name+ at the head of the branch +base+. A pull
+    # request needs commits between its branches, so none is created.
+    def create_branch(repository, name, base)
+      data, = get("/repos/#{repository}/git/ref/heads/#{escape_ref(base)}")
+      sha = data.is_a?(Hash) ? data.dig('object', 'sha') : nil
+      raise Error.new("no commit for #{base}", status: 404) unless sha.is_a?(String)
+
+      create("/repos/#{repository}/git/refs", ref: "refs/heads/#{name}", sha: sha)
+    end
+
     private
+
+    # Repositories of a user (not an organization): with private ones if the
+    # token belongs to the user
+    def user_repositories(owner, pages)
+      login =
+        begin
+          data, = get('/user') if @token
+          data['login'] if data.is_a?(Hash)
+        rescue Error
+          nil
+        end
+      if login.is_a?(String) && login.casecmp?(owner)
+        get_list('/user/repos?affiliation=owner&sort=full_name', pages: pages)
+      else
+        get_list("/users/#{ERB::Util.url_encode(owner)}/repos?type=owner&sort=full_name", pages: pages)
+      end
+    end
+
+    # Branch names may contain slashes, they stay path separators
+    def escape_ref(ref)
+      ref.to_s.split('/').map { |segment| ERB::Util.url_encode(segment) }.join('/')
+    end
 
     def reviews(path, data)
       latest = {}

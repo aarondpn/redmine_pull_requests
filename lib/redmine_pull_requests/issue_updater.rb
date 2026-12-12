@@ -7,6 +7,9 @@ module RedminePullRequests
   # if the workflow allows the bot user that transition. Each activity updates
   # each issue once: redelivered webhooks are ignored, but an issue that could
   # not be updated is tried again on the next delivery.
+  #
+  # Only issues of projects that allow the repository are updated, or for
+  # events of a project's webhook only those its connection reaches.
   class IssueUpdater
     include Redmine::I18n
 
@@ -15,10 +18,12 @@ module RedminePullRequests
 
     # keyword_issues - issues whose fixing keyword sets their status when the
     #                  pull request is merged
-    def initialize(pull_request, activity, keyword_issues: [])
+    # connection     - PullRequestConnection whose webhook sent the activity
+    def initialize(pull_request, activity, keyword_issues: [], connection: nil)
       @pull_request = pull_request
       @activity = activity
       @keyword_issue_ids = keyword_issues.map(&:id)
+      @connection = connection
     end
 
     # Returns the updated issues
@@ -27,8 +32,13 @@ module RedminePullRequests
       # a late "opened" delivery for a pull request that is already merged or closed
       return [] if @activity.type == 'ready' && !@pull_request.open?
 
-      issues = RedminePullRequests.allowed_issues(@pull_request.issue_pull_requests.pluck(:issue_id),
-                                                  @pull_request.provider, @pull_request.repository)
+      ids = @pull_request.issue_pull_requests.pluck(:issue_id)
+      issues =
+        if @connection
+          @connection.issues(ids)
+        else
+          RedminePullRequests.allowed_issues(ids, @pull_request.provider, @pull_request.repository)
+        end
       issues.select { |issue| update_once(issue) }
     end
 

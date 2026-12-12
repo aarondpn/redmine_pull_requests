@@ -1,0 +1,41 @@
+<%# A branch created from the issue that no pull request is linked for yet (PullRequestBranch): on GitHub until the pull
+    request is opened after the first push, on GitLab if the merge request failed after the branch was created %>
+<% failed = branch.failed? %>
+<% source = pull_request_source_name(branch) %>
+<li class="pr pr--branch<%= ' pr--branch-failed' if failed %>" id="pull-request-branch-<%= branch.id %>"
+    data-provider="<%= branch.provider %>" data-instance="<%= branch.instance_id %>">
+  <span class="pr-tile" title="<%= l(:label_pull_request_branch) %>" role="img" aria-label="<%= l(:label_pull_request_branch) %>">
+    <%= pull_request_octicon('git-branch') %>
+  </span>
+  <div class="pr-card">
+    <div class="pr-card__main">
+      <div class="pr-card__title">
+        <%= link_to branch.name, branch.branch_url, class: 'pr-title pr-branch-title', target: '_blank', rel: 'noopener noreferrer' %>
+      </div>
+      <div class="pr-card__meta">
+        <%= link_to branch.repository_url, class: 'pr-repo', target: '_blank', rel: 'noopener noreferrer',
+                    title: "#{source}: #{branch.repository}", 'aria-label': "#{source}: #{branch.repository}" do %><%= pull_request_provider_icon(branch.instance, decorative: true) %><%= pull_request_instance_tag(branch) %><%= branch.repository %><% end %><span class="pr-dot" aria-hidden="true">·</span><span class="pr-summary"><%= pull_request_branch_summary(branch) %></span>
+      </div>
+      <% if failed %>
+        <p class="pr-branch-error"><%= l(:text_pull_request_branch_merge_request_failed, provider: source, message: branch.error) %></p>
+      <% end %>
+    </div>
+    <div class="pr-card__aside">
+      <span class="pr-state pr-state--branch"><%= l(failed ? :label_pull_request_branch_failed : :label_pull_request_branch_pending) %></span>
+      <%= link_to l(branch.gitlab? ? :button_pull_request_branch_open_merge_request : :button_pull_request_branch_open_pull_request),
+                  branch.url, class: 'pr-button pr-branch-open', target: '_blank', rel: 'noopener noreferrer',
+                  title: l(branch.gitlab? ? :text_pull_request_branch_open_merge_request : :text_pull_request_branch_open_pull_request) %>
+      <% if can_dismiss %>
+        <%# A form, so it works without JavaScript as well (rails-ujs submits it remotely and asks first) %>
+        <span class="pr-actions">
+          <%= button_to issue_pull_request_branch_path(issue, branch), method: :delete, remote: true,
+                        form_class: 'pr-action-form', class: 'pr-action pr-action--unlink pr-action--dismiss',
+                        data: { confirm: l(:text_are_you_sure) },
+                        title: l(:label_pull_request_branch_dismiss), 'aria-label': l(:label_pull_request_branch_dismiss) do %>
+            <%= pull_request_octicon('x') %>
+          <% end %>
+        </span>
+      <% end %>
+    </div>
+  </div>
+</li>

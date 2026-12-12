@@ -21,7 +21,9 @@ module PullRequestsHelper
     'chevron-down' => 'M12.78 5.22a.749.749 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.06 0L3.22 6.28a.749.749 0 1 1 1.06-1.06L8 8.939l3.72-3.719a.749.749 0 0 1 1.06 0Z',
     'unfold' => 'm8.177.677 2.896 2.896a.25.25 0 0 1-.177.427H8.75v1.25a.75.75 0 0 1-1.5 0V4H5.104a.25.25 0 0 1-.177-.427L7.823.677a.25.25 0 0 1 .354 0ZM7.25 10.75a.75.75 0 0 1 1.5 0V12h2.146a.25.25 0 0 1 .177.427l-2.896 2.896a.25.25 0 0 1-.354 0l-2.896-2.896A.25.25 0 0 1 5.104 12H7.25v-1.25Zm-5-2a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM6 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 6 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM12 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 12 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5Z',
     'fold' => 'M10.896 2H8.75V.75a.75.75 0 0 0-1.5 0V2H5.104a.25.25 0 0 0-.177.427l2.896 2.896a.25.25 0 0 0 .354 0l2.896-2.896A.25.25 0 0 0 10.896 2ZM8.75 15.25a.75.75 0 0 1-1.5 0V14H5.104a.25.25 0 0 1-.177-.427l2.896-2.896a.25.25 0 0 1 .354 0l2.896 2.896a.25.25 0 0 1-.177.427H8.75v1.25Zm-6.5-6.5a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM6 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 6 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM12 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 12 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5Z',
-    'git-branch' => 'M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z'
+    'git-branch' => 'M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z',
+    'repo' => 'M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z',
+    'arrow-right' => 'M8.22 2.97a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l2.97-2.97H3.75a.75.75 0 0 1 0-1.5h7.44L8.22 4.03a.75.75 0 0 1 0-1.06Z'
   }.freeze
 
   # GitHub mark (Octicons) and GitLab tanuki (Simple Icons, CC0)
@@ -53,6 +55,24 @@ module PullRequestsHelper
                 viewBox: view_box, width: size, height: size, fill: 'currentColor', **a11y)
   end
 
+  # The instance of the pull request if there are several of its provider,
+  # otherwise nil: one GitHub and one GitLab instance need no names
+  def pull_request_instance_name(pull_request)
+    @pull_request_instance_counts ||= PullRequestInstance.counts
+    pull_request.instance&.name if @pull_request_instance_counts[pull_request.provider].to_i > 1
+  end
+
+  # Where the pull request is loaded from: "GitHub", or the name of its
+  # instance if there are several of its provider
+  def pull_request_source_name(pull_request)
+    pull_request_instance_name(pull_request) || pull_request.provider_name
+  end
+
+  def pull_request_instance_tag(pull_request)
+    name = pull_request_instance_name(pull_request)
+    content_tag(:span, name, class: 'pr-instance') if name
+  end
+
   def pull_request_status_icon(pull_request, size: 16)
     pull_request_octicon(STATUS_ICONS[pull_request.status], size: size)
   end
@@ -78,9 +98,9 @@ module PullRequestsHelper
   end
 
   def pull_request_avatar(pull_request)
-    return if pull_request.author_avatar_url.blank?
+    url = pull_request.author_avatar_url.to_s
+    return unless url.match?(%r{\Ahttps?://}i)
 
-    url = pull_request.author_avatar_url
     url += "#{url.include?('?') ? '&' : '?'}s=40" unless pull_request.gitlab?
     image_tag(url, class: 'pr-avatar', alt: '',
               width: 16, height: 16, loading: 'lazy')
@@ -135,7 +155,7 @@ module PullRequestsHelper
       state = reviewer['state']
       label = l(:"label_pull_request_reviewer_#{state}", user: reviewer['login'])
       avatar =
-        if reviewer['avatar_url'].present?
+        if reviewer['avatar_url'].to_s.match?(%r{\Ahttps?://}i)
           url = reviewer['avatar_url']
           url += "#{url.include?('?') ? '&' : '?'}s=40" unless pull_request.gitlab?
           image_tag(url, alt: label, width: 20, height: 20, loading: 'lazy')
@@ -229,12 +249,47 @@ module PullRequestsHelper
     content_tag(:span, safe_join(items.compact), class: 'pr-compact-indicators') if items.compact.any?
   end
 
+  # Whether the current user may change +connection+ (its token), in the
+  # project the connection belongs to
+  def pull_request_connection_editable?(connection)
+    connection&.project.present? && User.current.allowed_to?(:manage_pull_request_settings, connection.project)
+  end
+
+  # "Dana Tester created the branch from main 2 minutes ago", for a branch
+  # without a pull request yet (PullRequestBranch)
+  def pull_request_branch_summary(branch)
+    user = content_tag(:span, branch.user&.name || l(:label_user_anonymous), class: 'pr-author')
+    sentence = l(:text_pull_request_branch_created, user: user, base: pull_request_branch(branch.base),
+                                                     age: pull_request_time_ago(branch.created_at))
+    sentence = "#{sentence} #{ERB::Util.html_escape(l(:text_pull_request_branch_push_first))}" unless branch.gitlab?
+    sentence.html_safe # rubocop:disable Rails/OutputSafety -- interpolated values are escaped above
+  end
+
+  # Serializes a branch without a pull request for the REST API
+  def render_pull_request_branch_api(api, branch)
+    api.branch do
+      api.id branch.id
+      api.provider branch.provider
+      api.instance(id: branch.instance.id, name: branch.instance.name) if branch.instance
+      api.repository branch.repository
+      api.name branch.name
+      api.base branch.base
+      api.url branch.url
+      api.branch_url branch.branch_url
+      api.title branch.title
+      api.error branch.error
+      api.created_on branch.created_at
+      api.created_by(id: branch.user.id, name: branch.user.name) if branch.user
+    end
+  end
+
   # Serializes a linked pull request for the REST API (JSON and XML)
   def render_pull_request_api(api, link)
     pull_request = link.pull_request
     api.pull_request do
       api.id pull_request.id
       api.provider pull_request.provider
+      api.instance(id: pull_request.instance.id, name: pull_request.instance.name) if pull_request.instance
       api.repository pull_request.repository
       api.number pull_request.number
       api.reference pull_request.reference
