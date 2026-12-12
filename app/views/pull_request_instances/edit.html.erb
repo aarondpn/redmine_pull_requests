@@ -1,0 +1,12 @@
+<div class="contextual">
+  <%= delete_link pull_request_instance_path(@instance), (@instance.confirm_destroy? ? { data: {} } : {}) %>
+</div>
+
+<%= pull_request_instance_title @instance.name_was %>
+
+<%= labelled_form_for :pull_request_instance, @instance, url: pull_request_instance_path(@instance), method: :patch,
+                      html: { id: 'pull-request-instance-form', autocomplete: 'off' } do |f| %>
+  <%= render partial: 'pull_request_instances/form', locals: { f: f } %>
+  <%= submit_tag l(:button_save) %>
+  <%= link_to l(:button_cancel), pull_request_settings_path %>
+<% end %>

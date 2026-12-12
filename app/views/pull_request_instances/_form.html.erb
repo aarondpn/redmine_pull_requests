@@ -1,0 +1,61 @@
+<% provider = @instance.provider %>
+<% content_for :header_tags do %>
+  <%= stylesheet_link_tag 'pull_requests', plugin: 'redmine_pull_requests' %>
+  <%= javascript_include_tag 'pull_requests', plugin: 'redmine_pull_requests' %>
+<% end %>
+<%= error_messages_for 'instance' %>
+
+<div class="box tabular pr-instance-form">
+  <p>
+    <label><%= l(:field_pull_request_instance_provider) %></label>
+    <span class="pr-instance-provider"><%= pull_request_provider_icon(@instance, size: 14, decorative: true) %><%= @instance.provider_name %></span>
+    <%= hidden_field_tag 'pull_request_instance[provider]', provider, id: nil if @instance.new_record? %>
+  </p>
+  <p><%= f.text_field :name, required: true, size: 40, maxlength: 60 %></p>
+  <p>
+    <%= f.url_field :web_url, required: true, size: 60, label: :field_pull_request_instance_web_url,
+                    placeholder: RedminePullRequests::DEFAULT_URLS[provider][:web] %>
+    <em class="info"><%= l(:"text_pull_request_#{provider}_web_url") %></em>
+  </p>
+  <p>
+    <%= f.url_field :api_url, size: 60, label: :field_pull_request_instance_api_url %>
+    <em class="info"><%= l(:"text_pull_request_#{provider}_api_url") %><br><%= l(:text_pull_request_api_url_blank) %></em>
+  </p>
+  <p>
+    <%= label_tag "pull_request_instance_token", l(:setting_pull_request_token) %>
+    <%= render partial: 'pull_request_instances/secret',
+               locals: { instance: @instance, name: 'token', label: l(:setting_pull_request_token),
+                         env: (@instance.token_env_name if @instance.token_from_env?) } %>
+    <em class="info"><%= l(:"text_pull_request_#{provider}_token") %></em>
+  </p>
+  <% if @instance.persisted? %>
+  <p>
+    <label><%= l(:setting_pull_request_webhook_url) %></label>
+    <%= pull_request_copyable(pull_request_webhook_url_tag(@instance, id: 'pull_request_instance_webhook_url'),
+                              pull_request_webhook_url(@instance), l(:setting_pull_request_webhook_url)) %>
+    <% if @instance.is_default_was %>
+      <em class="info"><%= l(:text_pull_request_instance_legacy_webhook_url, url: pull_request_legacy_webhook_url(provider)) %></em>
+    <% end %>
+    <em class="info"><%= l(:"text_pull_request_#{provider}_webhook_url") %></em>
+  </p>
+  <% end %>
+  <p>
+    <%= label_tag "pull_request_instance_webhook_secret", l(:setting_pull_request_webhook_secret) %>
+    <%= render partial: 'pull_request_instances/secret',
+               locals: { instance: @instance, name: 'webhook_secret', label: l(:setting_pull_request_webhook_secret),
+                         env: (@instance.webhook_secret_env_name if @instance.webhook_secret_from_env?) } %>
+    <em class="info"><%= l(:text_pull_request_webhook_secret) %></em>
+  </p>
+  <p>
+    <%# The default can't be unticked, only moved by making another instance the default (PullRequestInstance) %>
+    <% locked = @instance.persisted? && @instance.is_default_was %>
+    <%= f.check_box :is_default, label: :field_pull_request_instance_is_default, disabled: locked,
+                    'aria-describedby': (locked ? 'pull_request_instance_default_locked' : nil) %>
+    <% if locked %>
+      <em class="info" id="pull_request_instance_default_locked"><%= l(:text_pull_request_instance_default_locked, provider: @instance.provider_name) %></em>
+    <% end %>
+    <em class="info"><%= l(:text_pull_request_instance_default, url: pull_request_legacy_webhook_url(provider),
+                           token: "REDMINE_PR_#{provider.upcase}_TOKEN",
+                           secret: "REDMINE_PR_#{provider.upcase}_WEBHOOK_SECRET") %></em>
+  </p>
+</div>

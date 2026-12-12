@@ -1,0 +1,48 @@
+<% content_for :header_tags do %>
+  <%= stylesheet_link_tag 'pull_requests', plugin: 'redmine_pull_requests' %>
+  <%= javascript_include_tag 'pull_requests', plugin: 'redmine_pull_requests' %>
+<% end %>
+<%= error_messages_for 'connection' %>
+
+<div class="box tabular pr-connection-form">
+  <p>
+    <% if @connection.new_record? %>
+      <%= f.select :instance_id, PullRequestInstance.sorted.map { |instance| ["#{instance.name} (#{instance.web_host}#{instance.web_path})", instance.id] },
+                   { label: :field_pull_request_connection_instance, required: true } %>
+    <% else %>
+      <label><%= l(:field_pull_request_connection_instance) %></label>
+      <span class="pr-instance-provider"><%= pull_request_provider_icon(@connection.instance, size: 14, decorative: true) %><%= @connection.instance.name %>
+        <span class="pr-connection-form__url">(<%= @connection.instance.web_url %>)</span></span>
+    <% end %>
+  </p>
+  <p>
+    <%= f.text_field :path, required: true, size: 60, maxlength: 255, label: :field_pull_request_connection_path,
+                     placeholder: 'acme/platform', spellcheck: false %>
+    <em class="info"><%= l(:text_pull_request_connection_path) %></em>
+  </p>
+  <p>
+    <%= f.check_box :include_subprojects, label: :field_pull_request_connection_include_subprojects %>
+    <em class="info"><%= l(:text_pull_request_connection_include_subprojects) %></em>
+  </p>
+  <p>
+    <%= label_tag 'pull_request_connection_token', l(:setting_pull_request_token) %>
+    <%= render partial: 'pull_request_instances/secret',
+               locals: { instance: @connection, name: 'token', label: l(:setting_pull_request_token), object_name: 'pull_request_connection' } %>
+    <em class="info"><%= l(:text_pull_request_connection_token) %></em>
+  </p>
+  <p>
+    <% stored = @connection.persisted? && @connection.webhook_secret_was.present? %>
+    <%= label_tag 'pull_request_connection_webhook_secret', l(:setting_pull_request_webhook_secret) %>
+    <%= password_field_tag 'pull_request_connection[webhook_secret]', nil, id: 'pull_request_connection_webhook_secret', size: 60,
+                           autocomplete: 'new-password', placeholder: (stored ? '••••••••' : nil) %>
+    <% if stored %>
+      <label class="inline">
+        <%= check_box_tag 'generate_webhook_secret', '1', false %>
+        <%= l(:label_pull_request_connection_generate_secret) %>
+      </label>
+      <em class="info"><%= l(:text_pull_request_connection_secret_stored) %></em>
+    <% else %>
+      <em class="info"><%= l(:text_pull_request_connection_secret_new) %></em>
+    <% end %>
+  </p>
+</div>

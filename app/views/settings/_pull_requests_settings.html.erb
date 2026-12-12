@@ -1,35 +1,8 @@
-<% { 'github' => 'GitHub', 'gitlab' => 'GitLab' }.each do |provider, name| %>
-<fieldset class="box tabular" id="pull-request-settings-<%= provider %>">
-  <legend><%= name %></legend>
-  <p>
-    <%= label_tag "settings_#{provider}_web_url", l(:setting_pull_request_web_url, provider: name) %>
-    <%= url_field_tag "settings[#{provider}_web_url]", settings["#{provider}_web_url"], id: "settings_#{provider}_web_url", size: 50 %>
-    <em class="info"><%= l(:"text_pull_request_#{provider}_web_url") %></em>
-  </p>
-  <p>
-    <%= label_tag "settings_#{provider}_api_url", l(:setting_pull_request_api_url) %>
-    <%= url_field_tag "settings[#{provider}_api_url]", settings["#{provider}_api_url"], id: "settings_#{provider}_api_url", size: 50 %>
-    <em class="info"><%= l(:"text_pull_request_#{provider}_api_url") %></em>
-  </p>
-  <p>
-    <%= label_tag "settings_#{provider}_token", l(:setting_pull_request_token) %>
-    <%= render partial: 'settings/pull_requests_secret', locals: { settings: settings, name: "#{provider}_token",
-                                                                         label: "#{name}: #{l(:setting_pull_request_token)}" } %>
-    <em class="info"><%= l(:"text_pull_request_#{provider}_token", env: "REDMINE_PR_#{provider.upcase}_TOKEN") %></em>
-  </p>
-  <p>
-    <label><%= l(:setting_pull_request_webhook_url) %></label>
-    <code class="pr-webhook-url"><%= send("#{provider}_pull_request_webhook_url") %></code>
-    <em class="info"><%= l(:"text_pull_request_#{provider}_webhook_url") %></em>
-  </p>
-  <p>
-    <%= label_tag "settings_#{provider}_webhook_secret", l(:setting_pull_request_webhook_secret) %>
-    <%= render partial: 'settings/pull_requests_secret', locals: { settings: settings, name: "#{provider}_webhook_secret",
-                                                                         label: "#{name}: #{l(:setting_pull_request_webhook_secret)}" } %>
-    <em class="info"><%= l(:text_pull_request_webhook_secret, env: "REDMINE_PR_#{provider.upcase}_WEBHOOK_SECRET") %></em>
-  </p>
-</fieldset>
+<% if @pull_request_template_errors.present? %>
+  <%# the templates were not saved, see RedminePullRequests::SettingsControllerPatch %>
+  <div id="errorExplanation"><ul><% @pull_request_template_errors.each do |error| %><li><%= error %></li><% end %></ul></div>
 <% end %>
+<%= render partial: 'settings/pull_requests_instances' %>
 
 <fieldset class="box tabular">
   <legend><%= l(:label_pull_request_settings_linking) %></legend>
@@ -82,3 +55,10 @@
   </p>
   <% end %>
 </fieldset>
+
+<% templates = RedminePullRequests::Templates %>
+<%= render partial: 'pull_request_settings/templates',
+           locals: { intro: l(:text_pull_request_templates_global),
+                     param_names: templates::NAMES.index_with { |name| "settings[#{templates.setting_name(name)}]" },
+                     values: templates::NAMES.index_with { |name| settings[templates.setting_name(name)] },
+                     placeholders: templates::NAMES.index_with { |name| templates.builtin(name) } } %>

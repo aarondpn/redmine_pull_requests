@@ -1,0 +1,10 @@
+<%# The form without JavaScript %>
+<% content_for :header_tags do %>
+  <%= stylesheet_link_tag 'pull_requests', plugin: 'redmine_pull_requests', media: 'all' %>
+  <%= javascript_include_tag 'pull_requests', plugin: 'redmine_pull_requests' %>
+<% end %>
+<h2><%= link_to "#{@issue.tracker} ##{@issue.id}", issue_path(@issue) %> » <%= l(:label_pull_request_branch_new) %></h2>
+<div class="pull-requests">
+  <%= render partial: 'pull_request_branches/form', locals: { remote: false } %>
+</div>
+<% html_title "#{@issue.tracker} ##{@issue.id}", l(:label_pull_request_branch_new) %>

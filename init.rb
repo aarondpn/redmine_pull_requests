@@ -8,34 +8,36 @@ Redmine::Plugin.register :redmine_pull_requests do
   url 'https://github.com/aarondpn/redmine_pull_requests'
   requires_redmine version_or_higher: '5.0.0'
 
+  # GitHub and GitLab are configured as instances (PullRequestInstance),
+  # which are listed in the settings
   settings partial: 'settings/pull_requests_settings',
            default: {
-             'github_web_url' => 'https://github.com',
-             'github_api_url' => 'https://api.github.com',
-             'github_token' => '',
-             'github_webhook_secret' => '',
-             'gitlab_web_url' => 'https://gitlab.com',
-             'gitlab_api_url' => 'https://gitlab.com/api/v4',
-             'gitlab_token' => '',
-             'gitlab_webhook_secret' => '',
              'link_bare_refs' => '1',
              'link_branch_refs' => '1',
              'apply_fix_keywords' => '1',
              'bot_user_id' => '',
              'issue_notes' => '0',
              'ready_status_id' => '',
-             'merged_status_id' => ''
+             'merged_status_id' => '',
+             # blank for the built-in templates (RedminePullRequests::Templates)
+             'branch_name_template' => '',
+             'title_template' => '',
+             'description_template' => ''
            }
 
   project_module :pull_requests do
-    permission :view_pull_requests, { pull_requests: [:index, :show] }, read: true
+    permission :view_pull_requests, { pull_requests: [:index, :show], pull_request_branches: :index }, read: true
     permission :manage_pull_requests, { pull_requests: [:create, :destroy, :refresh] }
-    permission :manage_pull_request_settings, { projects: :settings, pull_request_settings: :update }, require: :member
+    # in the issue's project, with a connection that has an access token
+    permission :create_pull_request_branches, { pull_request_branches: [:new, :branches, :create, :destroy] }
+    permission :manage_pull_request_settings, { projects: :settings, pull_request_settings: :update,
+                                                pull_request_connections: [:new, :create, :edit, :update, :destroy] },
+               require: :member
   end
 end
 
-# Keeps tokens and webhook secrets out of the logs
-secret_filter = /\A(?:#{RedminePullRequests::SECRET_SETTINGS.join('|')})\z/
+# Keeps access tokens and webhook secrets of the instance and connection forms out of the logs
+secret_filter = /\Apull_request_(?:instance|connection)\.(?:#{RedminePullRequests::SECRET_PARAMETERS.join('|')})\z/
 filters = Rails.application.config.filter_parameters
 filters << secret_filter unless filters.include?(secret_filter)
 
@@ -47,3 +49,8 @@ end
 RedminePullRequests::Hooks # registers the view hooks
 IssuesController.helper PullRequestsHelper
 ProjectsController.helper RedminePullRequests::ProjectSettingsTab
+ProjectsController.helper PullRequestsHelper
+ProjectsController.helper PullRequestInstancesHelper
+ProjectsController.helper PullRequestConnectionsHelper
+SettingsController.helper PullRequestsHelper
+SettingsController.helper PullRequestInstancesHelper

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Multiple GitHub and GitLab instances in plugin settings, each with its own URL, API URL, access token, and webhook URL/secret
+- Per-project connections (*Project » Settings » Pull requests*) to a GitHub owner/repository or GitLab group/project, with isolated webhook secrets, optional access tokens, subproject inheritance, and setup links
+- Create branches (and GitLab draft merge requests) directly from issues using global or per-project templates, gated by the new *Create branches and merge requests* permission
+- Database encryption for access tokens and webhook secrets when `database_cipher_key` is configured (`rake db:encrypt` and `db:decrypt` supported)
+- Details loaded with a project's access token are only shown to projects that could read the pull request themselves (with their own token or the instance's)
+- REST API: added `instance` (`id`, `name`) to pull request responses and `/issues/:issue_id/pull_request_branches` endpoints to create, list, and remove branches
+- Upgrading: run `redmine:plugins:migrate` (and `assets:precompile` on Redmine 6.0+) and grant *Create branches and merge requests* to roles that need it. Existing 1.2 provider settings migrate into default instances (preserving `/pull_requests/github|gitlab/webhook` and `REDMINE_PR_*` environment variables); add a `github.com` or `gitlab.com` instance if 1.2 pointed at a self-hosted server and you still link public URLs
+
 ## 1.2.0
 
 - Bot user setting: the user that authors the journals of the plugin (fixing keywords), instead of Anonymous

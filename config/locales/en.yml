@@ -74,8 +74,6 @@ en:
   error_pull_request_invalid_url: "%{url} is not a GitHub pull request or GitLab merge request URL."
   error_pull_request_fetch_failed: "Could not load %{reference} from %{provider} (%{message})."
 
-  setting_pull_request_web_url: "%{provider} URL"
-  setting_pull_request_api_url: API URL
   setting_pull_request_token: Access token
   setting_pull_request_webhook_url: Webhook URL
   setting_pull_request_webhook_secret: Webhook secret
@@ -85,13 +83,13 @@ en:
 
   text_pull_request_github_web_url: "For GitHub Enterprise, e.g. https://github.example.com"
   text_pull_request_github_api_url: "https://api.github.com or https://github.example.com/api/v3"
-  text_pull_request_github_token: "Fine-grained token with read access to pull requests and commit statuses, or a classic token with the repo scope, which can also read check runs of private repositories. Required for private repositories, for unresolved review threads and to update reviews and checks from webhooks. Can also be set with %{env}."
+  text_pull_request_github_token: "Fine-grained token with read access to pull requests and commit statuses, or a classic token with the repo scope, which can also read check runs of private repositories. Required for private repositories, for unresolved review threads and to update reviews and checks from webhooks."
   text_pull_request_github_webhook_url: "Add a webhook with content type application/json to your repository or organization. Events: pull requests, pull request reviews, pull request review comments, pull request review threads, issue comments, check runs, check suites and statuses."
   text_pull_request_gitlab_web_url: "For self-managed GitLab, e.g. https://gitlab.example.com"
   text_pull_request_gitlab_api_url: "https://gitlab.com/api/v4 or https://gitlab.example.com/api/v4"
-  text_pull_request_gitlab_token: "Token with the read_api scope. Required for private projects and to load commit counts, authors, reviews and pipelines for webhook events. Can also be set with %{env}."
+  text_pull_request_gitlab_token: "Token with the read_api scope. Required for private projects and to load commit counts, authors, reviews and pipelines for webhook events."
   text_pull_request_gitlab_webhook_url: "Add a webhook to your project (or group, on GitLab Premium and Ultimate) with the triggers merge request events, comments and pipeline events, and use the webhook secret as secret token."
-  text_pull_request_webhook_secret: "Required for the webhook. Can also be set with %{env}."
+  text_pull_request_webhook_secret: "Required for the webhook."
   text_pull_request_link_bare_refs: "Otherwise only references with a keyword are linked (%{keywords})."
   text_pull_request_link_branch_refs: "e.g. 123-login-page, feature/123-login-page or issue-123"
   text_pull_request_apply_fix_keywords: "When a pull request referencing \"fixes #123\" is merged, the issue is updated like by a commit. See %{link} in the repository settings."
@@ -124,3 +122,172 @@ en:
   error_pull_request_no_repositories_allowed: "No repositories are allowed in this project yet (project settings › Pull requests)."
   error_pull_request_too_many_urls: "Please link at most %{count} pull requests at once."
   error_pull_request_invalid_repository_pattern: "Line %{line}: \"%{pattern}\" is not a valid repository pattern."
+
+  # GitHub and GitLab instances
+  label_pull_request_instance_plural: Instances
+  label_pull_request_instance_new: "New %{provider} instance"
+  label_pull_request_instance_destroy_confirm: "Yes, delete %{name}"
+  field_pull_request_instance_provider: Provider
+  field_pull_request_instance_web_url: URL
+  field_pull_request_instance_api_url: API URL
+  field_pull_request_instance_is_default: Default instance
+  text_pull_request_instances: "The GitHub and GitLab servers whose pull requests can be linked, each with its own access token and webhook. A pull request URL belongs to the instance whose URL it starts with."
+  text_pull_request_api_url_blank: "Derived from the URL if left blank."
+  text_pull_request_instance_default: "The default instance of a provider also receives the webhooks sent to %{url} and uses the environment variables %{token} and %{secret}, which take precedence over the stored values."
+  text_pull_request_instance_default_locked: "The default %{provider} instance. To change that, make another %{provider} instance the default."
+  error_pull_request_instance_default_required: "The default instance can't be unticked: make another %{provider} instance the default instead."
+  text_pull_request_instance_legacy_webhook_url: "As the default instance, it also receives the webhooks sent to %{url}."
+  text_pull_request_instance_env: "Set by %{env}, the stored value is not used."
+  text_pull_request_instance_destroy_pull_requests:
+    one: "1 pull request is linked to %{issues}."
+    other: "%{count} pull requests are linked to %{issues}."
+  label_pull_request_instance_destroy_issues:
+    one: "1 issue"
+    other: "%{count} issues"
+  text_pull_request_instance_destroy_removed: "Deleting the instance removes these pull requests and their links from Redmine."
+  text_pull_request_instance_destroy_unchanged_github: "The issues and the pull requests on GitHub are not changed."
+  text_pull_request_instance_destroy_unchanged_gitlab: "The issues and the merge requests on GitLab are not changed."
+  text_pull_request_instance_destroy_connections:
+    one: "1 project connection is removed as well."
+    other: "%{count} project connections are removed as well."
+  text_pull_request_instance_destroy_branches:
+    one: "1 branch created from an issue is removed from Redmine as well, it stays on %{provider}."
+    other: "%{count} branches created from issues are removed from Redmine as well, they stay on %{provider}."
+  text_pull_request_instance_destroy_irreversible: "This can't be undone."
+  text_pull_request_instance_destroy_default: "It is the default %{provider} instance: webhooks sent to %{url} and the environment variables %{env} stop working until another %{provider} instance is made the default."
+  error_pull_request_instance_url_taken: "is already used by %{name}"
+
+  # Connections of projects
+  label_pull_request_connection_plural: Connections
+  label_pull_request_connection_new: New connection
+  label_pull_request_connection_inherited: Inherited connections
+  label_pull_request_connection_token_own: Own token
+  label_pull_request_connection_token_instance: Token of the instance
+  label_pull_request_connection_generate_secret: Generate a new secret
+  label_pull_request_connection_setup: Setup
+  label_pull_request_connection_setup_webhook: "Webhook on %{provider}"
+  label_pull_request_connection_setup_token: "Access token on %{provider}"
+  label_pull_request_connection_add_webhook: Add the webhook
+  label_pull_request_connection_content_type: Content type
+  label_pull_request_connection_events: Events
+  label_pull_request_connection_permissions: Permissions
+  label_pull_request_connection_github_organization: "Organization %{path}"
+  label_pull_request_connection_github_repository: "Repository %{path}"
+  label_pull_request_connection_gitlab_group: "Group %{path}"
+  label_pull_request_connection_gitlab_project: "Project %{path}"
+  label_pull_request_connection_github_fine_grained_token: "Fine-grained token, read-only (prefilled)"
+  label_pull_request_connection_github_fine_grained_token_write: "Fine-grained token, read and write (prefilled)"
+  label_pull_request_connection_github_classic_token: Classic token
+  label_pull_request_connection_gitlab_group_token: "Group access token of %{path}"
+  label_pull_request_connection_gitlab_project_token: "Project access token of %{path}"
+  label_pull_request_connection_gitlab_personal_token: "Personal access token, read_api (prefilled)"
+  label_pull_request_connection_gitlab_personal_token_write: "Personal access token, api (prefilled)"
+  label_pull_request_connection_token_read: "Read-only token"
+  text_pull_request_connection_token_read: "Links and refreshes pull requests, but can't create branches from issues."
+  label_pull_request_connection_token_write: "Token with write access"
+  text_pull_request_connection_github_token_write: "Also creates branches from issues: Contents, read and write, in addition to the read permissions."
+  text_pull_request_connection_gitlab_token_write: "Also creates branches and merge requests from issues: the api scope instead of read_api, and at least the Developer role."
+  label_pull_request_connection_token_other: "Other tokens"
+  field_pull_request_connection_instance: Instance
+  field_pull_request_connection_path: Path
+  field_pull_request_connection_include_subprojects: Include subprojects
+  text_pull_request_connections: "Connect this project to an owner, group or repository of a GitHub or GitLab instance, with a webhook and an access token of its own. The webhook links the pull requests of the repositories below the path to issues of this project only, without the allowed repositories above."
+  text_pull_request_connection_manual_links: "Linking pull requests by URL still needs the allowed repositories above."
+  text_pull_request_connection_no_instances: "No GitHub or GitLab instances are defined yet. An administrator can add them in Administration » Plugins » Pull Requests."
+  text_pull_request_connection_inherited: "Connections of parent projects that include their subprojects: their webhooks also reach the issues of this project and their access tokens read pull requests for it. They can only be changed in their project."
+  text_pull_request_connection_path: "GitHub: an owner (organization or user) or a repository, e.g. acme or acme/web. GitLab: a group, subgroup or project, e.g. acme/platform. The repositories below the path belong to the connection as well."
+  text_pull_request_connection_include_subprojects: "The webhook also reaches the issues of the subprojects at any depth that have the pull requests module enabled, and the access token reads pull requests for them."
+  text_pull_request_connection_token: "Reads the pull requests of the repositories below the path for this project: when linking by URL, on Refresh and after webhook events. Without one, the token of the instance is used."
+  text_pull_request_connection_secret_new: "Leave blank to have one generated. It is shown once after saving."
+  text_pull_request_connection_secret_stored: "A secret is stored and not shown again. Leave blank to keep it."
+  text_pull_request_connection_secret_generated: "Copy it now: it is not shown again."
+  text_pull_request_connection_secret_hidden: "The secret of this connection, which is not shown again. Generate a new one above if it got lost."
+  text_pull_request_connection_github_secret: "In the field Secret of the webhook."
+  text_pull_request_connection_gitlab_secret: "In the field Secret token of the webhook."
+  text_pull_request_connection_github_owner_webhook: "Settings » Webhooks » Add webhook. A personal account has no webhook of its own: add it to each of its repositories instead."
+  text_pull_request_connection_github_repository_webhook: "Settings » Webhooks » Add webhook."
+  text_pull_request_connection_gitlab_webhook: "Settings » Webhooks of the group (GitLab Premium and Ultimate, also covers the projects of its subgroups) or of the project."
+  text_pull_request_connection_events_required: "Required: %{events}"
+  text_pull_request_connection_events_optional: "Optional, to keep reviews and checks up to date: %{events}"
+  text_pull_request_connection_github_permissions: "Fine-grained token for the owner of %{path} with access to its repositories: Pull requests and Commit statuses, read-only. Or a classic token with the repo scope, which can also read the check runs of private repositories."
+  text_pull_request_connection_gitlab_permissions: "The read_api scope. Group and project access tokens need at least the Reporter role."
+  text_pull_request_connection_github_write: "To create branches from issues, the token needs write access as well: Contents, read and write (classic token: repo)."
+  text_pull_request_connection_gitlab_write: "To create branches and merge requests from issues, the token needs the api scope and at least the Developer role."
+  error_pull_request_connection_path_github: "must be an owner or owner/repository, e.g. acme or acme/web"
+  error_pull_request_connection_path_gitlab: "must be a group, subgroup or project path, e.g. acme/platform"
+  error_pull_request_connection_path_taken: "is already connected in this project"
+
+  # Branches and merge requests created from issues, templates
+  permission_create_pull_request_branches: "Create branches and merge requests"
+  label_pull_request_branch: "Branch"
+  label_pull_request_branch_new: "Create branch"
+  label_pull_request_branch_creating: "Creating…"
+  label_pull_request_branch_pending: "No pull request yet"
+  label_pull_request_branch_failed: "Merge request failed"
+  label_pull_request_branch_dismiss: "Remove the branch from this issue"
+  label_pull_request_configure_connections: "Configure connections"
+  label_pull_request_copied: "Copied"
+  field_pull_request_branch_repository: "Repository"
+  field_pull_request_branch_base: "Base branch"
+  field_pull_request_branch_name: "Branch name"
+  button_pull_request_branch_create_github: "Create branch"
+  button_pull_request_branch_create_gitlab: "Create merge request"
+  button_pull_request_branch_open_pull_request: "Open pull request"
+  button_pull_request_branch_open_merge_request: "Create merge request"
+  text_pull_request_branch_open_pull_request: "Opens GitHub's page for a new pull request from this branch, with title and description filled in. The branch needs at least one commit."
+  text_pull_request_branch_open_merge_request: "Opens GitLab's page for a new merge request from this branch, with title and description filled in."
+  text_pull_request_branch_hint_github: "Creates the branch on GitHub. A pull request needs commits: push to the branch, then open the pull request “%{title}” from the link that appears here. The webhook links it to this issue."
+  text_pull_request_branch_hint_gitlab: "Creates the branch and the draft merge request “%{title}” on GitLab and links it to this issue."
+  text_pull_request_branch_created: "%{user} created the branch from %{base} %{age}."
+  text_pull_request_branch_push_first: "Push a commit, then open the pull request."
+  text_pull_request_branch_merge_request_failed: "%{provider} could not create the merge request: %{message}"
+  text_pull_request_branch_no_connection: "To create branches from issues, add a connection with an access token in the project settings."
+  text_pull_request_branch_no_repositories: "None of the connections offers a repository the access token can push to."
+  notice_pull_request_branch_created: "The branch %{name} was created."
+  error_pull_request_branch_repository: "%{repository} is not covered by a connection with an access token in this project."
+  error_pull_request_branch_repositories: "The repositories of %{connection} could not be loaded (%{message})."
+  error_pull_request_branch_name_blank: "Please enter a branch name."
+  error_pull_request_branch_name_too_long: "The branch name is longer than %{count} bytes."
+  error_pull_request_branch_name_invalid: "“%{name}” is not a valid branch name: no spaces or ~ ^ : ? * [ \\, no “..”, “@{” or “//”, no part that starts with a dot or ends with .lock, and it must not start or end with a slash."
+  error_pull_request_branch_name_unsafe: "“%{name}” is not a valid branch name: < > \" ' & and ` are not allowed."
+  error_pull_request_branch_base_invalid: "“%{base}” is not a valid base branch."
+  error_pull_request_branch_no_default_branch: "%{repository} has no default branch on %{provider}, it is probably empty. Push a first commit or enter an existing base branch."
+  error_pull_request_branch_exists: "The branch %{name} already exists in %{repository} (%{provider}: %{message})."
+  error_pull_request_branch_read_only: "The access token of the connection %{connection} has no write access to %{repository} (%{provider}: %{message}). Creating branches needs a token with write access: on GitHub Contents, read and write; on GitLab the api scope and at least the Developer role."
+  label_pull_request_branch_edit_connection: "Change the access token of %{connection}"
+  error_pull_request_branch_token: "%{provider} rejected the access token of the connection (%{message})."
+  error_pull_request_branch_not_found: "%{repository} or its branch %{base} was not found on %{provider}, or the access token can't read it (%{message})."
+  error_pull_request_branch_network: "Could not reach %{provider} (%{message})."
+  error_pull_request_branch_failed: "%{provider} could not create the branch %{name} in %{repository} (%{message})."
+  error_pull_request_branch_merge_request_failed: "The branch %{name} was created, but %{provider} could not create the merge request (%{message}). It can be created from the branch below."
+  text_pull_request_connected_no_repositories_allowed: "The project's connections link pull requests by webhook. To link them by URL as well, allow their repositories."
+  text_pull_request_connected_no_repositories_allowed_ask: "The project's connections link pull requests by webhook. Linking them by URL needs allowed repositories, which a project manager can set in the project settings."
+  label_pull_request_templates: "Branches and merge requests"
+  label_pull_request_template_variables: "Variables"
+  field_pull_request_branch_name_template: "Branch name"
+  field_pull_request_title_template: "Title"
+  field_pull_request_description_template: "Description"
+  label_pull_request_variable_issue_id: "issue ID"
+  label_pull_request_variable_issue_subject: "subject"
+  label_pull_request_variable_issue_tracker: "tracker"
+  label_pull_request_variable_issue_status: "status"
+  label_pull_request_variable_issue_priority: "priority"
+  label_pull_request_variable_issue_author: "author"
+  label_pull_request_variable_issue_assignee: "assignee"
+  label_pull_request_variable_issue_url: "issue URL"
+  label_pull_request_variable_project_name: "project name"
+  label_pull_request_variable_project_identifier: "project identifier"
+  label_pull_request_variable_user_name: "your name"
+  label_pull_request_variable_user_login: "your login"
+  text_pull_request_templates_global: "Templates for the branches and merge requests created from issues (permission “Create branches and merge requests”). Projects can override them. Blank fields use the built-in defaults shown in grey."
+  text_pull_request_templates_project: "Templates for the branches and merge requests created from issues of this project. Blank fields use the defaults of the plugin settings shown in grey. Subprojects don't use these templates."
+  text_pull_request_branch_name_template: "Each variable becomes lowercase words joined by hyphens (accents are transliterated, other characters left out). Names longer than %{length} characters are shortened by shortening the longest values, the issue ID always stays, so the template must contain {{issue.id}}. Pull requests from branches created here are linked to their issue whatever the name; from other branches only if the name contains the issue ID followed by a word, like 123-login or feature/123-login."
+  text_pull_request_title_template: "GitLab merge requests are created as drafts, with “Draft:” before the title."
+  text_pull_request_description_template: "A reference with a keyword (%{keywords}) links the pull request to the issue when it is opened. Values are inserted as text: @mentions and #references in them neither notify nor link."
+  text_pull_request_template_variables: "Written like {{issue.id}}. Templates with unknown variables can't be saved."
+  error_pull_request_template_unknown_variables: "%{field}: unknown variables %{variables}"
+  error_pull_request_template_too_long: "%{field} is too long (maximum is %{count} characters)"
+  error_pull_request_template_branch_name: "%{field} does not result in a valid branch name"
+  error_pull_request_template_branch_name_issue_id: "%{field} must contain {{issue.id}}"
+  error_pull_request_template_branch_name_unsafe: "%{field} must not contain < > \" ' & or `"
+  error_pull_request_template_branch_name_empty: "%{field} does not result in a valid branch name when a value is empty, e.g. a subject without Latin letters"

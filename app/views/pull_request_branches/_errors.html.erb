@@ -1,0 +1,8 @@
+<%# The errors of the form. A token without write access links to its connection for those who may change it. %>
+<% Array(@errors).each do |error| %><p><%= error %></p><% end %>
+<% if @read_only_connection && pull_request_connection_editable?(@read_only_connection) %>
+  <p class="pr-errors__action">
+    <%= link_to l(:label_pull_request_branch_edit_connection, connection: @read_only_connection.to_s),
+                edit_project_pull_request_connection_path(@read_only_connection.project, @read_only_connection) %>
+  </p>
+<% end %>

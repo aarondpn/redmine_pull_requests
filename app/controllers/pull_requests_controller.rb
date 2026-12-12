@@ -10,7 +10,7 @@ class PullRequestsController < ApplicationController
   helper :pull_requests
 
   def index
-    @links = @issue.issue_pull_requests.joins(:pull_request).merge(PullRequest.sorted).includes(:pull_request, :user)
+    @links = @issue.issue_pull_requests.joins(:pull_request).merge(PullRequest.sorted).includes({ pull_request: :instance }, :user)
     respond_to do |format|
       format.api
     end
@@ -54,7 +54,7 @@ class PullRequestsController < ApplicationController
           render_api_errors(@errors)
         else
           @links = @issue.issue_pull_requests.where(pull_request_id: pull_requests.map(&:id)).
-            joins(:pull_request).merge(PullRequest.sorted).includes(:pull_request, :user)
+            joins(:pull_request).merge(PullRequest.sorted).includes({ pull_request: :instance }, :user)
           render action: 'index', status: :created
         end
       end
@@ -120,23 +120,26 @@ class PullRequestsController < ApplicationController
   # errors for the others
   def load_pull_requests(urls)
     urls.filter_map do |url|
-      provider, repository, number = RedminePullRequests.parse_url(url)
-      unless provider
+      instance, repository, number = RedminePullRequests.parse_url(url)
+      unless instance
         @errors << l(:error_pull_request_invalid_url, url: url)
         next
       end
-      unless PullRequestProjectSetting.allows?(@project, provider, repository)
+      # the allowed repositories are per provider, for all its instances
+      unless PullRequestProjectSetting.allows?(@project, instance.provider, repository)
         @errors << l(:error_pull_request_repository_not_allowed, repository: repository)
         next
       end
 
-      pull_request = PullRequest.find_or_initialize_by_reference(provider, repository, number)
+      pull_request = PullRequest.find_or_initialize_by_reference(instance, repository, number)
       pull_request if load_details(pull_request)
     end.uniq
   end
 
+  # With the access token of a connection of the project if there is one
+  # (see PullRequest#client)
   def load_details(pull_request)
-    pull_request.fetch_details
+    pull_request.fetch_details(project: @project)
     pull_request.validate!
     true
   rescue RedminePullRequests::Client::Error, ActiveRecord::RecordInvalid => e
@@ -144,31 +147,19 @@ class PullRequestsController < ApplicationController
     false
   end
 
-  # Saves a loaded pull request, returns nil if that fails
+  # Saves a loaded pull request, returns nil if that fails. If a webhook
+  # created the pull request in the meantime, the loaded details are saved to
+  # that record instead (PullRequest#save_or_merge!).
   def save_pull_request(pull_request)
-    save_or_merge(pull_request)
+    pull_request.save_or_merge!
   rescue ActiveRecord::RecordInvalid => e
     add_fetch_error(pull_request, e.message)
     nil
   end
 
-  # If a webhook created the pull request in the meantime, the loaded
-  # details are saved to that record instead
-  def save_or_merge(pull_request)
-    pull_request.save!
-    pull_request
-  rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
-    raise unless pull_request.new_record? && PullRequest.duplicate_error?(e)
-
-    existing = PullRequest.find_or_initialize_by_reference(pull_request.provider, pull_request.repository, pull_request.number)
-    existing.assign_attributes(pull_request.attributes.except('id', 'created_at', 'updated_at').compact)
-    existing.save!
-    existing
-  end
-
   def add_fetch_error(pull_request, message)
     @errors << l(:error_pull_request_fetch_failed, reference: pull_request.reference,
-                                                   provider: pull_request.provider_name, message: message)
+                                                   provider: helpers.pull_request_source_name(pull_request), message: message)
   end
 
   def respond_to_panel(format)
