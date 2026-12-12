@@ -313,13 +313,15 @@ export function connectionRow(page, path) {
   return page.locator('#pull-request-connections tr', { has: page.getByRole('link', { name: path, exact: true }) })
 }
 
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 // Adds a connection to a project in its settings, returns its id, the path
 // of its webhook URL and its webhook secret (the given or the generated one).
 // Needs a logged in manager or admin.
 export async function createConnection(page, project, { instance = 'GitHub', path, includeSubprojects = false, token = '', secret = '' }) {
   await page.goto(`/projects/${project.identifier}/settings/pull_requests`)
   await page.locator('#pull-request-connections').getByRole('link', { name: 'New connection' }).click()
-  const option = page.locator('#pull_request_connection_instance_id option', { hasText: new RegExp(`^${instance} \\(`) })
+  const option = page.locator('#pull_request_connection_instance_id option', { hasText: new RegExp(`^${escapeRegex(instance)} \\(`) })
   await page.locator('#pull_request_connection_instance_id').selectOption(await option.getAttribute('value'))
   await page.getByLabel('Path').fill(path)
   await page.getByLabel('Include subprojects').setChecked(includeSubprojects)
@@ -370,7 +372,7 @@ export async function openBranchForm(page) {
 export async function submitBranchForm(page, { repository, base, name } = {}) {
   const form = page.locator('#new-pull-request-branch-form')
   if (repository) {
-    const option = form.locator('#pull_request_branch_repository option', { hasText: new RegExp(`^${repository}$`) })
+    const option = form.locator('#pull_request_branch_repository option', { hasText: new RegExp(`^${escapeRegex(repository)}$`) })
     await form.locator('#pull_request_branch_repository').selectOption(await option.getAttribute('value'))
   }
   if (base !== undefined) await form.locator('#pull_request_branch_base').fill(base)

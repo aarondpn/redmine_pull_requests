@@ -249,6 +249,7 @@ test.describe('templates', () => {
       await page.locator('#pull_request_branch_name_template').fill('')
       await page.locator('#pull_request_title_template').fill('')
       await page.getByRole('button', { name: 'Apply' }).click()
+      await expect(page.locator('#flash_notice')).toBeVisible()
     }
   })
 
@@ -517,6 +518,7 @@ test.describe('the panel', () => {
     await page.locator('#pull-request-connections').getByRole('link', { name: 'Edit' }).click()
     await page.getByLabel('Include subprojects').check()
     await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.locator('#flash_notice')).toBeVisible()
     await dev.goto(`/issues/${childIssue.id}`)
     await expect(panel(dev).locator('.pr-repositories-hint')).toContainText("The project's connections link pull requests by webhook.")
   })
@@ -837,6 +839,7 @@ test.describe('branch name templates', () => {
       await expect(page.locator('#flash_notice')).toBeVisible()
     } finally {
       await save('')
+      await expect(page.locator('#flash_notice')).toBeVisible()
     }
   })
 
@@ -963,5 +966,68 @@ test.describe('without JavaScript', () => {
     await dev.getByRole('button', { name: 'Create branch' }).click()
     await expect(dev.locator('#pull_request_branch_base')).toHaveValue('develop')
     await context.close()
+  })
+})
+
+test.describe('branch form and API edge cases', () => {
+  test('switching away from a 403 repository clears the stale error', async ({ page, request }) => {
+    const project = await createProject(request)
+    await login(page, USERS.admin)
+    await createConnection(page, project, { instance: 'GitLab', path: 'tundra/locked', token: WRITE_TOKENS.gitlab })
+    await createConnection(page, project, { instance: 'GitHub', path: 'acme/web', token: WRITE_TOKENS.github })
+    const issue = await createIssue(request, { project: project.identifier, subject: 'Switch repos' })
+
+    await page.goto(`/issues/${issue.id}`)
+    await openBranchForm(page)
+    const select = page.locator('#pull_request_branch_repository')
+    await select.selectOption({ label: 'tundra/locked' })
+    await expect(page.locator('#pull-request-branch-errors')).toBeVisible()
+    await expect(page.locator('#pull-request-branch-errors')).toContainText('has no write access to tundra/locked')
+
+    await select.selectOption({ label: 'acme/web' })
+    await expect(page.locator('#pull-request-branch-errors')).toBeHidden()
+  })
+
+  test('GitLab title template starting with Draft: is not prefixed twice', async ({ page, request }) => {
+    const { project } = await connectedProject(page, request, { instance: 'GitLab', path: 'acme/platform/web', token: WRITE_TOKENS.gitlab })
+    await page.goto(`/projects/${project.identifier}/settings/pull_requests`)
+    await page.locator('#pull_request_title_template').fill('Draft: {{issue.subject}}')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.locator('#flash_notice')).toBeVisible()
+
+    const issue = await createIssue(request, { project: project.identifier, subject: 'Already draft' })
+    const res = await apiCreate(request, issue, { repository: 'acme/platform/web' })
+    expect(res.status()).toBe(201)
+    expect((await res.json()).pull_request.title).toBe('Draft: Already draft')
+  })
+
+  test('branch API DELETE enforces permission and issue scoping', async ({ page, request }) => {
+    const { project } = await connectedProject(page, request, { path: 'acme/web' })
+    await addMember(request, project, 'reporter', 'Reporter')
+    const issue = await createIssue(request, { project: project.identifier, subject: 'Branch owner' })
+    const other = await createIssue(request, { project: project.identifier, subject: 'Other issue' })
+    const created = await (await apiCreate(request, issue, { repository: 'acme/web' })).json()
+    const id = created.branch.id
+
+    // reporter can view the issue, but lacks create_pull_request_branches
+    expect((await request.delete(`/issues/${issue.id}/pull_request_branches/${id}.json`, { headers: { 'X-Redmine-API-Key': API_KEYS.reporter } })).status()).toBe(403)
+    // branch does not belong to other issue
+    expect((await request.delete(`/issues/${other.id}/pull_request_branches/${id}.json`, { headers: { 'X-Redmine-API-Key': API_KEYS.dev } })).status()).toBe(404)
+    // dev can delete on its own issue
+    expect((await request.delete(`/issues/${issue.id}/pull_request_branches/${id}.json`, { headers: { 'X-Redmine-API-Key': API_KEYS.dev } })).status()).toBe(204)
+  })
+
+  test('non-manager with only create_pull_request_branches sees no empty panel without connections', async ({ browser, request }) => {
+    const project = await createProject(request)
+    await addMember(request, project, 'reporter', 'Brancher')
+    const issue = await createIssue(request, { project: project.identifier, subject: 'No connections' })
+    const userPage = await browser.newPage()
+    try {
+      await login(userPage, USERS.reporter)
+      await userPage.goto(`/issues/${issue.id}`)
+      await expect(panel(userPage)).toHaveCount(0)
+    } finally {
+      await userPage.close()
+    }
   })
 })

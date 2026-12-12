@@ -84,7 +84,7 @@ module RedminePullRequests
 
     host = uri.port == uri.default_port ? uri.host.downcase : "#{uri.host.downcase}:#{uri.port}"
     PullRequestInstance.matching(host, uri.path).each do |instance|
-      repository, number = instance.client_class.parse_path(uri.path.delete_prefix(instance.web_path))
+      repository, number = instance.client_class.parse_path(uri.path[instance.web_path.length..])
       return [instance, repository, number] if repository && valid_repository?(instance.provider, repository)
     end
     nil

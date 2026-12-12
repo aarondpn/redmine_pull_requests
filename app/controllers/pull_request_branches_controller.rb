@@ -118,7 +118,8 @@ class PullRequestBranchesController < ApplicationController
       repository = attributes[:repository]
       if attributes[:instance_id].present?
         # an unknown instance matches no connection
-        instance = PullRequestInstance.find_by(id: attributes[:instance_id].to_s) || PullRequestInstance.new
+        instance_id = attributes[:instance_id].to_s
+        instance = (PullRequestInstance.find_by(id: instance_id) if instance_id.match?(/\A\d+\z/)) || PullRequestInstance.new
       end
     else
       attributes = params
@@ -133,7 +134,8 @@ class PullRequestBranchesController < ApplicationController
   # "<instance id>:<path>" => [instance, path]
   def parse_repository(value)
     id, repository = value.to_s.split(':', 2)
-    [PullRequestInstance.find_by(id: id.to_s), repository]
+    instance = PullRequestInstance.find_by(id: id) if id.to_s.match?(/\A\d+\z/)
+    [instance, repository]
   end
 
   # The form again after an error keeps what was entered, but not the base
@@ -142,10 +144,12 @@ class PullRequestBranchesController < ApplicationController
   def load_form
     @repositories = RedminePullRequests::RepositoryList.new(@project).load
     @selected = @repositories.entries.detect { |entry| entry.value == params[:repository] } || @repositories.entries.first
-    @branch_name = params.key?(:name) && params[:name].is_a?(String) ? params[:name] : RedminePullRequests::BranchCreator.default_name(@issue, User.current)
+    values = RedminePullRequests::Templates.values(@issue, User.current)
+    setting = PullRequestProjectSetting.find_by(project_id: @project.id)
+    @branch_name = params.key?(:name) && params[:name].is_a?(String) ? params[:name] : RedminePullRequests::BranchCreator.default_name(@issue, User.current, values: values, setting: setting)
     same_repository = !params.key?(:base_repository) || params[:base_repository] == @selected&.value
     @base = params[:base].is_a?(String) && same_repository ? params[:base] : @selected&.default_branch
-    @title = RedminePullRequests::BranchCreator.default_title(@issue, User.current)
+    @title = RedminePullRequests::BranchCreator.default_title(@issue, User.current, values: values, setting: setting)
     @base_branches = []
     return unless @selected
 

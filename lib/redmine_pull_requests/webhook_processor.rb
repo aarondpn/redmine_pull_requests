@@ -160,7 +160,10 @@ module RedminePullRequests
     def read_details
       source = PullRequestConnection.token_for(@event.instance, @pull_request.repository, preferred: @connection)
       [source&.client, @event.instance.client].compact.each do |client|
-        @pull_request.assign_verified_details(client.fetch(@pull_request.repository, @pull_request.number))
+        attributes = client.fetch(@pull_request.repository, @pull_request.number)
+        # restore verified DB fields (e.g. reviews/checks) before overlaying API details
+        @pull_request.reload if @pull_request.persisted?
+        @pull_request.assign_verified_details(attributes)
         return true
       rescue Client::Error => e
         Rails.logger.info("[redmine_pull_requests] #{@pull_request.reference} could not be read for #{@connection}: #{e.message}")

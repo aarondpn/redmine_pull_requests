@@ -48,8 +48,8 @@ class CreatePullRequestInstances < ActiveRecord::Migration[6.1]
     instances = PROVIDERS.index_with do |provider|
       Instance.create!(
         name: NAMES[provider], provider: provider, is_default: true, url_key: SecureRandom.hex(10),
-        web_url: settings["#{provider}_web_url"].presence || DEFAULT_URLS[provider][:web],
-        api_url: settings["#{provider}_api_url"].presence || DEFAULT_URLS[provider][:api],
+        web_url: settings["#{provider}_web_url"].to_s.strip.presence || DEFAULT_URLS[provider][:web],
+        api_url: settings["#{provider}_api_url"].to_s.strip.presence || DEFAULT_URLS[provider][:api],
         token: Redmine::Ciphering.encrypt_text(settings["#{provider}_token"].presence),
         webhook_secret: Redmine::Ciphering.encrypt_text(settings["#{provider}_webhook_secret"].presence)
       )

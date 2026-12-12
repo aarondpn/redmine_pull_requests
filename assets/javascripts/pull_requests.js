@@ -4,12 +4,17 @@
 // The form that creates a branch is loaded when it is opened. Buttons with
 // data-pr-copy copy their text to the clipboard (settings pages).
 (function () {
+  if (window.RedminePullRequests) return;
+
   var STORAGE_KEY = 'redmine_pull_requests.view';
   // controls that keep their focus when the panel is replaced after an update
   var FOCUS_CONTROLS = ['pr-action--refresh', 'pr-action--unlink', 'pr-toggle', 'pr-title', 'pr-repo', 'pr-checks'];
   var COPIED_DURATION = 2000;
   var expandedRows = {};
   var lastControl = null;
+  var branchRequestId = 0;
+  var branchController = null;
+  var liveRegion = null;
 
   function storedView() {
     try { return window.localStorage.getItem(STORAGE_KEY); } catch (e) { return null; }
@@ -103,9 +108,9 @@
     var target = candidates.filter(isVisible)[0];
     if (!target) {
       target = panel.querySelector('.pr-heading');
-      target.setAttribute('tabindex', '-1');
+      if (target) target.setAttribute('tabindex', '-1');
     }
-    target.focus();
+    if (target) target.focus();
   }
 
   // Create branch: the form is loaded from the server once (new.js.erb calls
@@ -199,6 +204,13 @@
     box.hidden = false;
   }
 
+  function clearBranchError(form) {
+    var box = form.querySelector('#pull-request-branch-errors');
+    if (!box) return;
+    box.innerHTML = '';
+    box.hidden = true;
+  }
+
   // The default branch of the repository as base, its branches as suggestions
   function loadBaseBranches(form) {
     var select = form.querySelector('#pull_request_branch_repository');
@@ -207,7 +219,11 @@
     var baseRepository = form.querySelector('#pull_request_branch_base_repository');
     if (!select || !base || !list || select.selectedIndex < 0) return;
     var requested = select.value;
+    var requestId = ++branchRequestId;
+    if (branchController) branchController.abort();
+    branchController = typeof AbortController === 'function' ? new AbortController() : null;
     var field = base.closest('.pr-branch-form__field');
+    clearBranchError(form);
     base.value = select.options[select.selectedIndex].getAttribute('data-default-branch') || '';
     if (baseRepository) baseRepository.value = requested;
     list.innerHTML = '';
@@ -217,15 +233,18 @@
       if (busy) { base.setAttribute('aria-busy', 'true'); } else { base.removeAttribute('aria-busy'); }
     };
     loading(true);
-    fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+    var options = { headers: { Accept: 'application/json' }, credentials: 'same-origin' };
+    if (branchController) options.signal = branchController.signal;
+    fetch(url, options)
       .then(function (response) {
         if (response.ok) return response.json();
         return response.status === 403 ? response.json().then(function (data) { return { denied: data }; }) : {};
       })
       .then(function (data) {
-        if (select.value !== requested) return;
+        if (requestId !== branchRequestId || select.value !== requested) return;
         loading(false);
         if (data.denied) showBranchError(form, data.denied);
+        list.innerHTML = '';
         (data.branches || []).forEach(function (name) {
           var option = document.createElement('option');
           option.value = name;
@@ -234,7 +253,7 @@
       })
       .catch(function () {
         // the base branch can still be typed
-        if (select.value === requested) loading(false);
+        if (requestId === branchRequestId && select.value === requested) loading(false);
       });
   }
 
@@ -242,18 +261,34 @@
     var container = branchContainer();
     if (container && container.querySelector('form')) {
       if (container.hidden) { showBranchForm(); } else { setBranchFormOpen(false); }
-      return;
+      return true;
     }
-    if (!window.jQuery || link.getAttribute('aria-busy')) return;
+    if (!window.jQuery) return false;
+    if (link.getAttribute('aria-busy')) return true;
     link.setAttribute('aria-busy', 'true');
     if (container) showBranchFormLoading(container);
     window.jQuery.ajax({ url: link.href, dataType: 'script' })
       // the page with the form, as without JavaScript
-      .fail(function () { window.location.href = link.href; })
+      .fail(function (_xhr, status) { if (status !== 'abort') window.location.href = link.href; })
       .always(function () { link.removeAttribute('aria-busy'); });
+    return true;
+  }
+
+  function announce(message) {
+    if (!message) return;
+    if (!liveRegion || !document.body.contains(liveRegion)) {
+      liveRegion = document.createElement('span');
+      liveRegion.className = 'hidden-for-sighted';
+      liveRegion.setAttribute('role', 'status');
+      liveRegion.setAttribute('aria-live', 'polite');
+      document.body.appendChild(liveRegion);
+    }
+    liveRegion.textContent = '';
+    window.setTimeout(function () { liveRegion.textContent = message; }, 20);
   }
 
   function fallbackCopy(text) {
+    var previous = document.activeElement;
     var textarea = document.createElement('textarea');
     textarea.value = text;
     textarea.setAttribute('readonly', '');
@@ -261,9 +296,11 @@
     textarea.style.insetInlineStart = '-9999px';
     document.body.appendChild(textarea);
     textarea.select();
-    try { document.execCommand('copy'); } catch (e) { /* nothing to copy with */ }
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
     document.body.removeChild(textarea);
-    return Promise.resolve();
+    if (previous && typeof previous.focus === 'function') previous.focus();
+    return ok ? Promise.resolve() : Promise.reject(new Error('copy failed'));
   }
 
   function copyText(text) {
@@ -274,15 +311,22 @@
   }
 
   function copy(button) {
-    var label = button.getAttribute('aria-label');
+    if (!button.hasAttribute('data-label-original')) {
+      button.setAttribute('data-label-original', button.getAttribute('aria-label') || '');
+    }
+    var label = button.getAttribute('data-label-original');
+    var copied = button.getAttribute('data-label-copied');
     copyText(button.getAttribute('data-pr-copy')).then(function () {
+      if (button._prCopyTimer) window.clearTimeout(button._prCopyTimer);
       button.classList.add('is-copied');
-      button.setAttribute('aria-label', button.getAttribute('data-label-copied'));
-      window.setTimeout(function () {
+      button.setAttribute('aria-label', copied);
+      announce(copied);
+      button._prCopyTimer = window.setTimeout(function () {
         button.classList.remove('is-copied');
         button.setAttribute('aria-label', label);
+        button._prCopyTimer = null;
       }, COPIED_DURATION);
-    });
+    }).catch(function () { /* clipboard unavailable */ });
   }
 
   document.addEventListener('change', function (event) {
@@ -312,8 +356,8 @@
 
     var branchToggle = event.target.closest('[data-pr-branch-toggle]');
     if (branchToggle) {
-      event.preventDefault();
-      toggleBranchForm(branchToggle);
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      if (toggleBranchForm(branchToggle)) event.preventDefault();
       return;
     }
     if (event.target.closest('[data-pr-branch-cancel]')) {

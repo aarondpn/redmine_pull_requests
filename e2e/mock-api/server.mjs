@@ -249,10 +249,17 @@ function send(res, status, body, { type = 'application/json', headers = {} } = {
 }
 
 function readBody(req) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let data = ''
     req.on('data', (chunk) => (data += chunk))
-    req.on('end', () => resolve(data ? JSON.parse(data) : {}))
+    req.on('end', () => {
+      if (!data) return resolve({})
+      try {
+        resolve(JSON.parse(data))
+      } catch (error) {
+        reject(error)
+      }
+    })
   })
 }
 
@@ -285,7 +292,7 @@ function gitlab(req, res, path) {
   if (!m) return
   const project = decodeURIComponent(m[1]).toLowerCase()
   // merge requests created from Redmine are also read with the token of the connection that created them
-  const tokens = isOrbit(project) ? [ORBIT_TOKENS.gitlab] : [GITLAB_TOKEN, WRITE_TOKENS.gitlab]
+  const tokens = isOrbit(project) ? [ORBIT_TOKENS.gitlab] : [GITLAB_TOKEN, WRITE_TOKENS.gitlab, READONLY_TOKENS.gitlab]
   if (!tokens.includes(req.headers['private-token'])) {
     return send(res, 401, { message: '401 Unauthorized' })
   }
@@ -406,6 +413,7 @@ async function gitlabBranches(req, res, path) {
 }
 
 http.createServer(async (req, res) => {
+  try {
   const url = new URL(req.url, PUBLIC_URL)
   // keep %2F encoded GitLab project paths intact
   const path = req.url.split('?')[0]
@@ -443,7 +451,7 @@ http.createServer(async (req, res) => {
   }
   if (req.method === 'PUT' && (m = url.pathname.match(/^\/__fixtures\/(github|ghe)\/(.+)\/(\d+)$/))) {
     const [, namespace, repo, number] = m
-    const key = `${repo}/${number}`
+    const key = `${repo.toLowerCase()}/${number}`
     const { reviews, checkRuns, statuses, threads, ...attrs } = await readBody(req)
     const fixture = fixtures[namespace][key] || githubPr(repo, Number(number), {}, namespace === 'ghe' ? GHE_URL : undefined)
     fixtures[namespace][key] = {
@@ -456,7 +464,7 @@ http.createServer(async (req, res) => {
     return send(res, 200, fixtures[namespace][key].pr)
   }
   if (req.method === 'PUT' && (m = url.pathname.match(/^\/__fixtures\/gitlab\/(.+)\/(\d+)$/))) {
-    const key = `${m[1]}/${m[2]}`
+    const key = `${m[1].toLowerCase()}/${m[2]}`
     const { commits, reviewers, approvals, discussions, ...attrs } = await readBody(req)
     const fixture = fixtures.gitlab[key] || gitlabMr(m[1], Number(m[2]), {})
     fixtures.gitlab[key] = {
@@ -476,4 +484,7 @@ http.createServer(async (req, res) => {
     return send(res, 200, { status: 'ok' })
   }
   notFound(res)
+  } catch (error) {
+    if (!res.headersSent) send(res, error instanceof SyntaxError ? 400 : 500, { message: error.message })
+  }
 }).listen(4010, () => console.log('mock GitHub/GitLab API listening on :4010'))

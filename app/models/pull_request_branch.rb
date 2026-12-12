@@ -51,6 +51,10 @@ class PullRequestBranch < (defined?(ApplicationRecord) ? ApplicationRecord : Act
     instance&.provider
   end
 
+  def provider_name
+    instance&.provider_name
+  end
+
   def gitlab?
     instance&.gitlab?
   end
@@ -78,7 +82,8 @@ class PullRequestBranch < (defined?(ApplicationRecord) ? ApplicationRecord : Act
   def url
     if gitlab?
       query = { merge_request: { source_branch: name, target_branch: base,
-                                 title: "Draft: #{title}", description: description.to_s.first(URL_TEXT_LIMIT) } }
+                                 title: RedminePullRequests::GitlabClient.draft_title(title),
+                                 description: description.to_s.first(URL_TEXT_LIMIT) } }
       "#{repository_url}/-/merge_requests/new?#{query.to_query}"
     else
       query = { quick_pull: 1, title: title, body: description.to_s.first(URL_TEXT_LIMIT) }

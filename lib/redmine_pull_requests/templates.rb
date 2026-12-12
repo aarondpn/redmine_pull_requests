@@ -71,8 +71,8 @@ module RedminePullRequests
     end
 
     # The template of +project+: its own, else the global default
-    def self.for(project, name)
-      PullRequestProjectSetting.find_by(project_id: project.id)&.send(setting_name(name)).presence || global(name)
+    def self.for(project, name, setting: PullRequestProjectSetting.find_by(project_id: project.id))
+      setting&.send(setting_name(name)).presence || global(name)
     end
 
     # Names of unknown variables in +text+

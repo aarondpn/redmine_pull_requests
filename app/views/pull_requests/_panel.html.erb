@@ -4,10 +4,14 @@
     that has an access token (RedminePullRequests::BranchCreator) %>
 <% branches = issue.pull_request_branches.pending.sorted.includes(:instance, :user).to_a %>
 <% can_create_branches = User.current.allowed_to?(:create_pull_request_branches, issue.project) %>
-<% branch_connections = can_create_branches && PullRequestConnection.creating_for(issue.project).any? %>
+<% can_manage_settings = User.current.allowed_to?(:manage_pull_request_settings, issue.project) %>
+<% inherited_connections = (can_create_branches || can_manage) ? PullRequestConnection.inherited_by(issue.project) : [] %>
+<% own_connections = (can_create_branches || can_manage) ? issue.project.pull_request_connections.includes(:instance).to_a : [] %>
+<% branch_connections = can_create_branches && (own_connections + inherited_connections).any? { |c| c.instance && c.token.present? } %>
+<% repositories_configured = can_manage && PullRequestProjectSetting.repositories_configured?(issue.project) %>
 <% errors = local_assigns[:errors].presence %>
 <% show_form = errors && local_assigns.fetch(:show_form, true) %>
-<% if pull_requests.any? || branches.any? || can_manage || can_create_branches %>
+<% if pull_requests.any? || branches.any? || can_manage || branch_connections || (can_create_branches && can_manage_settings) %>
 <% content_for :header_tags do %>
   <%# for all media, Redmine links plugin stylesheets for the screen only and the print styles would be lost %>
   <%= stylesheet_link_tag 'pull_requests', plugin: 'redmine_pull_requests', media: 'all' %>
@@ -84,8 +88,10 @@
   <% end %>
 
   <%# Repositories allowed in this project (Project settings » Pull requests) %>
-  <%= render partial: 'pull_requests/repositories_hint', locals: { project: issue.project } if can_manage %>
-  <% if can_create_branches && !branch_connections && User.current.allowed_to?(:manage_pull_request_settings, issue.project) %>
+  <%= render partial: 'pull_requests/repositories_hint',
+             locals: { project: issue.project, repositories_configured: repositories_configured,
+                       connected: own_connections.any? || inherited_connections.any? } if can_manage %>
+  <% if can_create_branches && !branch_connections && can_manage_settings %>
     <p class="pr-repositories-hint pr-branches-hint">
       <%= l(:text_pull_request_branch_no_connection) %>
       <%= link_to l(:label_pull_request_configure_connections), settings_project_path(issue.project, tab: 'pull_requests') %>
@@ -111,7 +117,7 @@
                  locals: { issue: issue, can_manage: can_manage } %>
     </ul>
     <%= javascript_tag "window.RedminePullRequests && RedminePullRequests.init(document.getElementById('pull-requests'));" %>
-  <% elsif can_manage && branches.empty? && PullRequestProjectSetting.repositories_configured?(issue.project) %>
+  <% elsif can_manage && branches.empty? && repositories_configured %>
     <p class="pr-empty"><%= l(:text_pull_requests_empty) %></p>
   <% end %>
 </div>

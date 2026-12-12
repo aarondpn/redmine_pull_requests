@@ -1,7 +1,8 @@
 <%# Linking by URL needs the allowed repositories. A project with connections (its own or inherited) gets pull requests
     by their webhooks without them, which the hint says instead of claiming that nothing can be linked. %>
-<% unless PullRequestProjectSetting.repositories_configured?(project) %>
-  <% connected = project.pull_request_connections.exists? || PullRequestConnection.inherited_by(project).any? %>
+<% configured = local_assigns.fetch(:repositories_configured) { PullRequestProjectSetting.repositories_configured?(project) } %>
+<% unless configured %>
+  <% connected = local_assigns.fetch(:connected) { project.pull_request_connections.exists? || PullRequestConnection.inherited_by(project).any? } %>
   <p class="pr-repositories-hint">
     <% if User.current.allowed_to?(:manage_pull_request_settings, project) %>
       <%= l(connected ? :text_pull_request_connected_no_repositories_allowed : :text_pull_request_no_repositories_allowed) %>

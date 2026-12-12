@@ -23,6 +23,8 @@ class PullRequestConnection < (defined?(ApplicationRecord) ? ApplicationRecord :
 
   belongs_to :project
   belongs_to :instance, class_name: 'PullRequestInstance', inverse_of: :connections
+  has_many :branches, class_name: 'PullRequestBranch', foreign_key: :connection_id, dependent: :nullify
+  has_many :payload_pull_requests, class_name: 'PullRequest', foreign_key: :payload_connection_id, dependent: :nullify
 
   validates :project, :instance, presence: true
   validates :path, presence: true, length: { maximum: 255 }
@@ -129,12 +131,16 @@ class PullRequestConnection < (defined?(ApplicationRecord) ? ApplicationRecord :
   # The connections of parent projects (at any depth) that reach +project+
   # (include_subprojects), those of the nearest parent first
   def self.inherited_by(project)
+    return [] unless RedminePullRequests.enabled_projects(Project.where(id: project.id)).exists?
+
     ancestors = project.ancestors.to_a.sort_by { |ancestor| -ancestor.lft }
     return [] if ancestors.empty?
 
+    enabled_ids = RedminePullRequests.enabled_projects(Project.where(id: ancestors.map(&:id))).pluck(:id)
+    return [] if enabled_ids.empty?
+
     rank = ancestors.each_with_index.to_h { |ancestor, index| [ancestor.id, index] }
-    where(project_id: rank.keys, include_subprojects: true).includes(:instance, :project).to_a.
-      select { |connection| connection.reaches?(project) }.
+    where(project_id: enabled_ids, include_subprojects: true).includes(:instance, :project).to_a.
       sort_by { |connection| [rank[connection.project_id], *connection.priority] }
   end
 
@@ -170,9 +176,20 @@ class PullRequestConnection < (defined?(ApplicationRecord) ? ApplicationRecord :
     project_ids = Issue.where(id: pull_request.issue_pull_requests.select(:issue_id)).distinct.pluck(:project_id)
     return [] if project_ids.empty?
 
-    where(instance_id: pull_request.instance_id).includes(:instance, :project).to_a.
+    enabled_projects = RedminePullRequests.enabled_projects(Project.where(id: project_ids)).to_a
+    return [] if enabled_projects.empty?
+
+    enabled_ids = enabled_projects.map(&:id)
+    ancestor_scope = enabled_projects.map { |p| Project.where('lft < ? AND rgt > ?', p.lft, p.rgt) }.reduce(:or)
+    candidate_ids = (enabled_ids + RedminePullRequests.enabled_projects(ancestor_scope).pluck(:id)).uniq
+
+    where(instance_id: pull_request.instance_id, project_id: candidate_ids).includes(:instance, :project).to_a.
       select { |connection| connection.token.present? && connection.covers?(pull_request.repository) }.
-      select { |connection| (connection.project_ids & project_ids).any? }.sort_by(&:priority)
+      select do |connection|
+        enabled_ids.include?(connection.project_id) ||
+          (connection.include_subprojects? &&
+           enabled_projects.any? { |p| connection.project.lft < p.lft && connection.project.rgt > p.rgt })
+      end.sort_by(&:priority)
   end
 
   # The connections whose access token creates branches and merge requests

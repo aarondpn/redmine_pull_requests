@@ -1,6 +1,9 @@
 <%# GitHub and GitLab instances, edited on their own pages (PullRequestInstancesController) %>
 <% instances = PullRequestInstance.sorted.to_a %>
 <% pull_request_counts = PullRequest.group(:instance_id).count %>
+<% linked_ids = IssuePullRequest.joins(:pull_request).distinct.pluck('pull_requests.instance_id') %>
+<% connection_ids = PullRequestConnection.distinct.pluck(:instance_id) %>
+<% branch_ids = PullRequestBranch.distinct.pluck(:instance_id) %>
 <% content_for :header_tags do %>
   <%= stylesheet_link_tag 'pull_requests', plugin: 'redmine_pull_requests' %>
   <%= javascript_include_tag 'pull_requests', plugin: 'redmine_pull_requests' %>
@@ -43,7 +46,8 @@
         <td class="buttons">
           <%= link_to pull_request_icon_label('edit', l(:button_edit)), edit_pull_request_instance_path(instance), class: 'icon icon-edit' %>
           <%# a deletion that loses data is confirmed on a page of its own, see PullRequestInstancesController#destroy %>
-          <%= delete_link pull_request_instance_path(instance), (instance.confirm_destroy? ? { data: {} } : {}) %>
+          <% confirm = instance.is_default? || linked_ids.include?(instance.id) || connection_ids.include?(instance.id) || branch_ids.include?(instance.id) %>
+          <%= delete_link pull_request_instance_path(instance), (confirm ? { data: {} } : {}) %>
         </td>
       </tr>
     <% end %>

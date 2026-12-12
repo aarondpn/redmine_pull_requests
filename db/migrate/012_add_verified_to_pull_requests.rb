@@ -10,6 +10,7 @@ class AddVerifiedToPullRequests < ActiveRecord::Migration[6.1]
   def change
     add_column :pull_requests, :verified, :boolean, null: false, default: false
     add_column :pull_requests, :payload_connection_id, :integer
+    add_index :pull_requests, :payload_connection_id
     up_only do
       execute "UPDATE pull_requests SET verified = #{connection.quoted_true}"
     end

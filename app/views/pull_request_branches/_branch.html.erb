@@ -1,7 +1,7 @@
 <%# A branch created from the issue that no pull request is linked for yet (PullRequestBranch): on GitHub until the pull
     request is opened after the first push, on GitLab if the merge request failed after the branch was created %>
 <% failed = branch.failed? %>
-<% source = branch.instance && PullRequestInstance.counts[branch.provider].to_i > 1 ? branch.instance.name : branch.instance.provider_name %>
+<% source = pull_request_source_name(branch) %>
 <li class="pr pr--branch<%= ' pr--branch-failed' if failed %>" id="pull-request-branch-<%= branch.id %>"
     data-provider="<%= branch.provider %>" data-instance="<%= branch.instance_id %>">
   <span class="pr-tile" title="<%= l(:label_pull_request_branch) %>" role="img" aria-label="<%= l(:label_pull_request_branch) %>">

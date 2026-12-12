@@ -24,5 +24,7 @@ class CreatePullRequestBranches < ActiveRecord::Migration[6.1]
     end
     add_index :pull_request_branches, :issue_id
     add_index :pull_request_branches, :instance_id
+    add_index :pull_request_branches, [:instance_id, :name]
+    add_index :pull_request_branches, :connection_id
   end
 end

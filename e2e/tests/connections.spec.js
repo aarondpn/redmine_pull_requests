@@ -426,26 +426,30 @@ test.describe('deletion', () => {
     await login(page, USERS.admin)
     await deleteInstance(page, name)
     await createInstance(page, 'gitlab', { name, webUrl: 'https://git.example.com', apiUrl: 'http://mock-api:4010/api/v4' })
-    const ping = (connection) => sendGitlabWebhook(request, { object_kind: 'push' }, { event: 'Push Hook', url: connection.webhook, token: connection.secret })
-    const selfManaged = await createConnection(page, project, { instance: name, path: 'platform' })
-    const gitlab = await createConnection(page, project, { instance: 'GitLab', path: 'acme' })
-    expect((await ping(selfManaged)).status()).toBe(200)
+    try {
+      const ping = (connection) => sendGitlabWebhook(request, { object_kind: 'push' }, { event: 'Push Hook', url: connection.webhook, token: connection.secret })
+      const selfManaged = await createConnection(page, project, { instance: name, path: 'platform' })
+      const gitlab = await createConnection(page, project, { instance: 'GitLab', path: 'acme' })
+      expect((await ping(selfManaged)).status()).toBe(200)
 
-    // the confirmation lists the connections
-    page.once('dialog', (dialog) => dialog.accept())
-    await page.goto('/settings/plugin/redmine_pull_requests')
-    await instanceRow(page, name).getByRole('link', { name: 'Delete' }).click()
-    await expect(page.locator('#pull-request-instance-destroy .warning')).toContainText('1 project connection is removed as well.')
-    await page.getByRole('checkbox').check()
-    await page.getByRole('button', { name: 'Delete' }).click()
-    await expect(page.locator('#flash_notice')).toHaveText('Successful deletion.')
-    expect((await ping(selfManaged)).status()).toBe(404)
-    await page.goto(`/projects/${project.identifier}/settings/pull_requests`)
-    await expect(page.locator('#pull-request-connections tbody tr')).toHaveCount(1)
+      // the confirmation lists the connections
+      page.once('dialog', (dialog) => dialog.accept())
+      await page.goto('/settings/plugin/redmine_pull_requests')
+      await instanceRow(page, name).getByRole('link', { name: 'Delete' }).click()
+      await expect(page.locator('#pull-request-instance-destroy .warning')).toContainText('1 project connection is removed as well.')
+      await page.getByRole('checkbox').check()
+      await page.getByRole('button', { name: 'Delete' }).click()
+      await expect(page.locator('#flash_notice')).toHaveText('Successful deletion.')
+      expect((await ping(selfManaged)).status()).toBe(404)
+      await page.goto(`/projects/${project.identifier}/settings/pull_requests`)
+      await expect(page.locator('#pull-request-connections tbody tr')).toHaveCount(1)
 
-    expect((await ping(gitlab)).status()).toBe(200)
-    expect((await request.delete(`/projects/${project.identifier}.json`, { headers: admin })).ok()).toBeTruthy()
-    await expect.poll(async () => (await ping(gitlab)).status()).toBe(404)
+      expect((await ping(gitlab)).status()).toBe(200)
+      expect((await request.delete(`/projects/${project.identifier}.json`, { headers: admin })).ok()).toBeTruthy()
+      await expect.poll(async () => (await ping(gitlab)).status()).toBe(404)
+    } finally {
+      await deleteInstance(page, name)
+    }
   })
 })
 
@@ -468,11 +472,11 @@ test.describe('payloads of project webhooks', () => {
     const { connection, issue, acmeIssue } = await setUp(page, request)
     const number = uniqueNumber()
     const reference = `acme/web#${number}`
-    await updateGithubPullRequest(request, reference, { title: 'Real title' })
+    // no mock API fixture yet, so the background RefreshJob can't overwrite the forged merge first
     const forged = await sendWebhook(request, forgedMerge(number, issue), connection)
     expect(await forged.json()).toMatchObject({ status: 'processed', linked_issues: [issue.id] })
     // within the connection the payload counts until verified details replace it
-    expect((await pullRequestOf(request, issue, reference)).state).toMatch(/merged|open/)
+    expect((await pullRequestOf(request, issue, reference)).state).toBe('merged')
 
     await setPluginSettings(page, { issue_notes: true, bot_user_id: 'Robo Tester', merged_status_id: 'Closed' })
     try {
@@ -495,40 +499,50 @@ test.describe('payloads of project webhooks', () => {
     const { connection, issue, acmeIssue } = await setUp(page, request)
     const number = uniqueNumber()
     const reference = `acme/web#${number}`
-    await updateGithubPullRequest(request, reference, { title: 'Real title' })
     await sendWebhook(request, forgedMerge(number, issue), connection)
+    expect((await pullRequestOf(request, issue, reference)).state).toBe('merged')
+    await updateGithubPullRequest(request, reference, { title: 'Real title' })
 
     const dev = await browser.newPage()
-    await login(dev, USERS.dev)
-    await dev.goto(`/issues/${acmeIssue.id}`)
-    await linkPullRequests(dev, [`https://github.com/acme/web/pull/${number}`])
-    await expect(panel(dev).locator('.pr')).toHaveAttribute('data-status', 'open')
-    await expect(panel(dev).locator('.pr-title')).toHaveText('Real title')
-    expect(await pullRequestOf(request, acmeIssue, reference)).toMatchObject({ state: 'open', title: 'Real title', author: { login: 'octocat' } })
-    // and for the connection's project
-    expect(await pullRequestOf(request, issue, reference)).toMatchObject({ state: 'open', title: 'Real title' })
+    try {
+      await login(dev, USERS.dev)
+      await dev.goto(`/issues/${acmeIssue.id}`)
+      await linkPullRequests(dev, [`https://github.com/acme/web/pull/${number}`])
+      await expect(panel(dev).locator('.pr')).toHaveAttribute('data-status', 'open')
+      await expect(panel(dev).locator('.pr-title')).toHaveText('Real title')
+      expect(await pullRequestOf(request, acmeIssue, reference)).toMatchObject({ state: 'open', title: 'Real title', author: { login: 'octocat' } })
+      // and for the connection's project
+      expect(await pullRequestOf(request, issue, reference)).toMatchObject({ state: 'open', title: 'Real title' })
+    } finally {
+      await dev.close()
+    }
   })
 
   test('also when the pull request was known without links', async ({ page, browser, request }) => {
     const { connection, issue, acmeIssue } = await setUp(page, request)
     const number = uniqueNumber()
     const reference = `acme/web#${number}`
-    await updateGithubPullRequest(request, reference, { title: 'Real title' })
     await sendWebhook(request, pullRequestPayload('opened', { number, title: 'Real title', body: refs(acmeIssue) }))
     const { id } = await pullRequestOf(request, acmeIssue, reference)
     expect((await request.delete(`/issues/${acmeIssue.id}/pull_requests/${id}.json`, { headers: admin })).ok()).toBeTruthy()
 
     // no other project sees it now, the connection's payload is stored (an edit links, a merge doesn't)
     expect(await (await sendWebhook(request, forgedMerge(number, issue, 'edited'), connection)).json()).toMatchObject({ linked_issues: [issue.id] })
+    expect((await pullRequestOf(request, issue, reference)).state).toBe('merged')
+    await updateGithubPullRequest(request, reference, { title: 'Real title' })
     const dev = await browser.newPage()
-    await login(dev, USERS.dev)
-    await dev.goto(`/issues/${acmeIssue.id}`)
-    await linkPullRequests(dev, [`https://github.com/acme/web/pull/${number}`])
-    await expect(panel(dev).locator('.pr')).toHaveAttribute('data-status', 'open')
-    expect(await pullRequestOf(request, acmeIssue, reference)).toMatchObject({ state: 'open', title: 'Real title' })
+    try {
+      await login(dev, USERS.dev)
+      await dev.goto(`/issues/${acmeIssue.id}`)
+      await linkPullRequests(dev, [`https://github.com/acme/web/pull/${number}`])
+      await expect(panel(dev).locator('.pr')).toHaveAttribute('data-status', 'open')
+      expect(await pullRequestOf(request, acmeIssue, reference)).toMatchObject({ state: 'open', title: 'Real title' })
+    } finally {
+      await dev.close()
+    }
   })
 
-  test('a forged GitLab merge request is replaced by the one created from an issue', async ({ page, browser, request }) => {
+  test('a forged GitLab merge request is replaced by the one created from an issue', async ({ page, request }) => {
     const { issue, connection } = await setUp(page, request, { instance: 'GitLab', path: 'acme/platform/web' })
     const other = await createProject(request)
     await createConnection(page, other, { instance: 'GitLab', path: 'acme/platform/web', token: WRITE_TOKENS.gitlab })
@@ -623,5 +637,63 @@ test.describe('fixing keywords of project webhooks', () => {
     expect((await getIssue(request, issue.id)).status.name).toBe('Resolved')
     // once
     expect(await (await sendWebhook(request, merge, connection)).json()).toMatchObject({ fixed_issues: [] })
+  })
+})
+
+test.describe('security and edge cases', () => {
+  test('tokens and webhook secrets are encrypted in the database', async ({ page, request }) => {
+    const project = await createProject(request)
+    await login(page, USERS.admin)
+    const token = 'e2e-plain-token-check'
+    const secret = 'e2e-plain-secret-check'
+    const { id } = await createConnection(page, project, { path: 'acme/web', token, secret })
+    const raw = runRails(`
+      row = PullRequestConnection.connection.select_one("SELECT token, webhook_secret FROM pull_request_connections WHERE id = ${id}")
+      puts row.to_json
+    `).trim().split('\n').pop()
+    const stored = JSON.parse(raw)
+    expect(stored.token).toBeTruthy()
+    expect(stored.token).not.toContain(token)
+    expect(stored.webhook_secret).toBeTruthy()
+    expect(stored.webhook_secret).not.toContain(secret)
+  })
+
+  test('unsaved token is not reported as stored after validation failure', async ({ page, request }) => {
+    const project = await createProject(request)
+    await login(page, USERS.admin)
+    await page.goto(`/projects/${project.identifier}/pull_request_connections/new`)
+    await page.getByLabel('Path').fill('bad path with spaces')
+    await page.locator('#pull_request_connection_token').fill('e2e-unsaved-token')
+    await page.getByRole('button', { name: 'Create' }).click()
+    await expect(page.locator('#errorExplanation')).toBeVisible()
+    await expect(page.locator('#pull_request_connection_token')).not.toHaveAttribute('placeholder', '••••••••')
+    await expect(page.locator('#clear_pull_request_connection_token')).toHaveCount(0)
+  })
+
+  test('malformed detail webhook payloads return 422 instead of 500', async ({ page, request }) => {
+    const project = await createProject(request)
+    await login(page, USERS.admin)
+    const gh = await createConnection(page, project, { instance: 'GitHub', path: 'acme/web' })
+    const gl = await createConnection(page, project, { instance: 'GitLab', path: 'acme/platform' })
+    const ghRes = await sendWebhook(request, { repository: 'not-an-object' }, { ...gh, event: 'check_suite' })
+    expect(ghRes.status()).toBe(422)
+    const glRes = await sendGitlabWebhook(request, { project: 123 }, { event: 'Pipeline Hook', url: gl.webhook, token: gl.secret })
+    expect(glRes.status()).toBe(422)
+  })
+
+  test('a project webhook cannot overwrite a verified merge on a non-shared pull request', async ({ page, request }) => {
+    const project = await createProject(request)
+    await login(page, USERS.admin)
+    const connection = await createConnection(page, project, { path: 'acme/web' })
+    const issue = await createIssue(request, { project: project.identifier })
+    const number = uniqueNumber()
+    const reference = `acme/web#${number}`
+    await sendWebhook(request, pullRequestPayload('opened', { number, title: 'Verified', body: `refs #${issue.id}` }), connection)
+    runRails(`PullRequest.where(repository: 'acme/web', number: ${number}).update_all(state: 'merged', merged_at: Time.now, verified: true, payload_connection_id: nil)`)
+
+    await sendWebhook(request, pullRequestPayload('edited', { number, title: 'Reverted', state: 'open', body: `refs #${issue.id}` }), connection)
+    const pr = await pullRequestOf(request, issue, reference)
+    expect(pr.state).toBe('merged')
+    expect(pr.title).toBe('Verified')
   })
 })

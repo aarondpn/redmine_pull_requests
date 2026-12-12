@@ -203,7 +203,8 @@ module RedminePullRequests
 
     # Names of the repository's branches, at most +limit+
     def branches(repository, limit:)
-      get_list("/repos/#{repository}/branches", pages: (limit / 100.0).ceil).first(limit).map { |branch| branch['name'] }
+      get_list("/repos/#{repository}/branches", pages: (limit / 100.0).ceil).
+        filter_map { |branch| branch['name'] if branch.is_a?(Hash) && branch['name'].is_a?(String) }.first(limit)
     end
 
     # Creates the branch +name+ at the head of the branch +base+. A pull
@@ -223,7 +224,8 @@ module RedminePullRequests
     def user_repositories(owner, pages)
       login =
         begin
-          get('/user').first['login'] if @token
+          data, = get('/user') if @token
+          data['login'] if data.is_a?(Hash)
         rescue Error
           nil
         end

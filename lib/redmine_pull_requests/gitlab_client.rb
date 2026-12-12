@@ -191,12 +191,14 @@ module RedminePullRequests
     # the token may push to them (Developer), without archived ones and
     # projects shared with the group, sorted by path, at most +limit+
     def repositories(path, limit:)
-      project = project(path)
-      return [] if project[:archived]
-
-      [project]
-    rescue Error => e
-      raise unless e.status == 404
+      if path.include?('/')
+        begin
+          project = project(path)
+          return project[:archived] ? [] : [project]
+        rescue Error => e
+          raise unless e.status == 404
+        end
+      end
 
       query = { include_subgroups: true, archived: false, with_shared: false, min_access_level: 30,
                 simple: true, order_by: 'path', sort: 'asc' }.to_query
@@ -213,7 +215,7 @@ module RedminePullRequests
     # Names of the project's branches, at most +limit+
     def branches(repository, limit:)
       list = get_list("/projects/#{ERB::Util.url_encode(repository)}/repository/branches", pages: (limit / 100.0).ceil)
-      list.first(limit).map { |branch| branch['name'] }
+      list.filter_map { |branch| branch['name'] if branch.is_a?(Hash) && branch['name'].is_a?(String) }.first(limit)
     end
 
     # Creates the branch +name+ from the branch +base+
@@ -221,12 +223,19 @@ module RedminePullRequests
       create("/projects/#{ERB::Util.url_encode(repository)}/repository/branches", branch: name, ref: base)
     end
 
+    # GitLab marks a merge request as draft with a "Draft: " prefix on its title
+    def self.draft_title(title)
+      text = title.to_s
+      text.match?(/\ADraft:\s*/i) ? text : "Draft: #{text}"
+    end
+
     # Creates a draft merge request (the API has no draft attribute, the
     # "Draft:" prefix of the title makes it one), returns the PullRequest
     # attributes with repository and number
     def create_merge_request(repository, source:, target:, title:, description:)
       data = create("/projects/#{ERB::Util.url_encode(repository)}/merge_requests",
-                    source_branch: source, target_branch: target, title: "Draft: #{title}", description: description)
+                    source_branch: source, target_branch: target,
+                    title: self.class.draft_title(title), description: description)
       raise Error, 'invalid response' unless data.is_a?(Hash) && data['iid'].is_a?(Integer)
 
       self.class.attributes(data, web_url: @web_url).merge(

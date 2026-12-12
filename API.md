@@ -17,7 +17,7 @@ curl -X POST https://redmine.example.com/issues/123/pull_requests.json \
                                  "https://gitlab.com/acme/platform/web/-/merge_requests/7"]}}'
 ```
 
-`{"pull_request": {"url": "..."}}` links a single URL, at most 20 URLs per request. Linking is idempotent. If one of the URLs is invalid, not [allowed in the project](README.md#allowed-repositories) or can't be loaded, nothing is stored and the response is `422` with the reasons. Pull requests are loaded with the access token of a [connection](README.md#connections) of the project that covers the repository, otherwise with the token of the instance (the same for `refresh`):
+`{"pull_request": {"url": "..."}}` links a single URL, at most 20 URLs per request. Linking is idempotent. If one of the URLs is invalid, not [allowed in the project](README.md#allowed-repositories) or can't be loaded, nothing is stored and the response is `422` with the reasons. Pull requests are loaded with the access token of a [connection](README.md#connections) of the project (or of a parent project that includes subprojects) that covers the repository, otherwise with the token of the instance (the same for `refresh`):
 
 ```json
 {"errors": ["acme/secret is not allowed in this project (project settings › Pull requests).", "Could not load acme/web#9999 from GitHub (404 Not Found)."]}
@@ -88,7 +88,7 @@ On GitLab the response is the linked merge request, like the [pull requests](#re
 }
 ```
 
-`GET` returns `{"branches": [...]}` with the same fields. A branch is listed until a pull request from it in its repository is linked to the issue. On GitLab, `url` is GitLab's page for a new merge request, and only branches whose merge request failed are listed, with the reason in `error`.
+`GET` returns `{"branches": [...], "total_count": N}` with the same fields (`created_by` is left out when unknown). A branch is listed until a pull request from it in its repository is linked to the issue. On GitLab, `url` is GitLab's page for a new merge request, and only branches whose merge request failed are listed, with the reason in `error`.
 
 Errors are `422` with the reasons, in the language of the API user, including the message of GitHub or GitLab:
 

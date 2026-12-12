@@ -98,9 +98,9 @@ module PullRequestsHelper
   end
 
   def pull_request_avatar(pull_request)
-    return if pull_request.author_avatar_url.blank?
+    url = pull_request.author_avatar_url.to_s
+    return unless url.match?(%r{\Ahttps?://}i)
 
-    url = pull_request.author_avatar_url
     url += "#{url.include?('?') ? '&' : '?'}s=40" unless pull_request.gitlab?
     image_tag(url, class: 'pr-avatar', alt: '',
               width: 16, height: 16, loading: 'lazy')
@@ -155,7 +155,7 @@ module PullRequestsHelper
       state = reviewer['state']
       label = l(:"label_pull_request_reviewer_#{state}", user: reviewer['login'])
       avatar =
-        if reviewer['avatar_url'].present?
+        if reviewer['avatar_url'].to_s.match?(%r{\Ahttps?://}i)
           url = reviewer['avatar_url']
           url += "#{url.include?('?') ? '&' : '?'}s=40" unless pull_request.gitlab?
           image_tag(url, alt: label, width: 20, height: 20, loading: 'lazy')

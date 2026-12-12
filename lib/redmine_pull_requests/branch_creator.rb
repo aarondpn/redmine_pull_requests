@@ -44,17 +44,20 @@ module RedminePullRequests
     end
 
     # The name of the template for the issue's project
-    def self.default_name(issue, user)
-      Templates.render_branch(Templates.for(issue.project, 'branch_name'), Templates.values(issue, user))
+    def self.default_name(issue, user, values: Templates.values(issue, user),
+                          setting: PullRequestProjectSetting.find_by(project_id: issue.project_id))
+      Templates.render_branch(Templates.for(issue.project, 'branch_name', setting: setting), values)
     end
 
-    def self.default_title(issue, user)
-      Templates.render_text(Templates.for(issue.project, 'title'), Templates.values(issue, user),
+    def self.default_title(issue, user, values: Templates.values(issue, user),
+                           setting: PullRequestProjectSetting.find_by(project_id: issue.project_id))
+      Templates.render_text(Templates.for(issue.project, 'title', setting: setting), values,
                             limit: Templates::TITLE_LENGTH)
     end
 
-    def self.default_description(issue, user)
-      Templates.render_text(Templates.for(issue.project, 'description'), Templates.values(issue, user),
+    def self.default_description(issue, user, values: Templates.values(issue, user),
+                                 setting: PullRequestProjectSetting.find_by(project_id: issue.project_id))
+      Templates.render_text(Templates.for(issue.project, 'description', setting: setting), values,
                             limit: Templates::MAX_LENGTHS['description'])
     end
 
@@ -67,8 +70,10 @@ module RedminePullRequests
     def create
       return false unless find_connection && validate_name && find_base
 
-      @title = self.class.default_title(issue, user)
-      @description = self.class.default_description(issue, user)
+      values = template_values
+      setting = project_setting
+      @title = self.class.default_title(issue, user, values: values, setting: setting)
+      @description = self.class.default_description(issue, user, values: values, setting: setting)
       client = connection.client
       begin
         client.create_branch(repository, name, base)
@@ -101,12 +106,22 @@ module RedminePullRequests
 
     # A name that was given is checked, not changed
     def validate_name
-      @name = self.class.default_name(issue, user) if @name.nil?
+      @name = self.class.default_name(issue, user, values: template_values, setting: project_setting) if @name.nil?
       error = Templates.new_branch_name_error(@name)
       return true unless error
 
       @errors << l(:"error_pull_request_branch_name_#{error}", name: @name.to_s.first(255), count: Templates::MAX_BRANCH_BYTES)
       false
+    end
+
+    def template_values
+      @template_values ||= Templates.values(issue, user)
+    end
+
+    def project_setting
+      return @project_setting if defined?(@project_setting)
+
+      @project_setting = PullRequestProjectSetting.find_by(project_id: issue.project_id)
     end
 
     # The default branch of the repository if no base was given. An empty

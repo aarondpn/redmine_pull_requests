@@ -846,6 +846,7 @@
   flex: 0 1 auto;
   min-inline-size: 9em;
   max-inline-size: 17em;
+  cursor: pointer;
 }
 
 /* base branch, arrow and branch name stay on one line, the name takes the rest of the row */
@@ -915,10 +916,6 @@ html[dir="rtl"] .pull-requests .pr-branch-form__arrow {
 .pull-requests .pr-branch-form__chevron {
   flex: none;
   pointer-events: none;
-}
-
-.pull-requests .pr-branch-form__field--repository {
-  cursor: pointer;
 }
 
 /* Chrome's button for the base branch suggestions, which also open on a click into the field */
@@ -1185,6 +1182,12 @@ fieldset.pr-connections p.pr-connections__intro {
   color: #1f2328;
 }
 
+.pull-requests .pr-copyable button.pr-copy:focus-visible,
+.pr-copyable button.pr-copy:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: -2px;
+}
+
 .pr-copyable button.pr-copy .icon-only {
   margin: 0;
 }
@@ -1193,8 +1196,10 @@ fieldset.pr-connections p.pr-connections__intro {
 .pr-copyable button.pr-copy.is-copied::after {
   content: attr(data-label-copied);
   position: absolute;
-  inset-block-end: calc(100% + 4px);
-  inset-inline-end: 0;
+  inset-block-start: 50%;
+  inset-inline-end: calc(100% + 4px);
+  z-index: 1;
+  transform: translateY(-50%);
   padding: 2px 6px;
   border-radius: 4px;
   background: #1f2328;
@@ -1239,12 +1244,12 @@ fieldset.pr-connections p.pr-connections__intro {
 
 /* apart from the allowed repositories and their Save button above */
 fieldset.pr-connections#pull-request-connections {
-  margin-top: 1.5em;
+  margin-block-start: 1.5em;
 }
 
 /* the setup below the form's buttons */
 h3.pr-connection-setup__title {
-  margin-top: 1.5em;
+  margin-block-start: 1.5em;
 }
 
 .pr-connection-form .pr-connection-form__url {
@@ -1264,6 +1269,7 @@ h3.pr-connection-setup__title {
   border: 1px solid #d4a72c;
   border-radius: 4px;
   background: #fff8c5;
+  color: #1f2328;
   font-size: 1.05em;
   user-select: all;
 }
@@ -1287,5 +1293,8 @@ fieldset.pr-templates p.pr-templates__intro {
 }
 
 .pr-templates .pr-template-variable code {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: #f6f8fa;
   color: #1f2328;
 }

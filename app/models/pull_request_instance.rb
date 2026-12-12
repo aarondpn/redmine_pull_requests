@@ -153,7 +153,7 @@ class PullRequestInstance < (defined?(ApplicationRecord) ? ApplicationRecord : A
   end
 
   def matches?(host, path)
-    web_host.present? && web_host == host && path.start_with?("#{web_path}/")
+    web_host.present? && web_host == host && path.to_s.downcase.start_with?("#{web_path.downcase}/")
   end
 
   # Instances whose web URL can't be told apart from this one
@@ -165,7 +165,8 @@ class PullRequestInstance < (defined?(ApplicationRecord) ? ApplicationRecord : A
   # connections of projects to it, the branches created from issues, or the
   # old webhook URL and environment variables of a default instance
   def confirm_destroy?
-    is_default? || pull_requests.exists? || connections.exists? || branches.exists?
+    is_default? || IssuePullRequest.joins(:pull_request).where(pull_requests: { instance_id: id }).exists? ||
+      connections.exists? || branches.exists?
   end
 
   private
@@ -213,7 +214,7 @@ class PullRequestInstance < (defined?(ApplicationRecord) ? ApplicationRecord : A
   end
 
   def validate_default_kept
-    return unless persisted? && is_default_was && !is_default?
+    return unless persisted? && is_default_in_database && !is_default?
 
     errors.add(:base, l(:error_pull_request_instance_default_required, provider: provider_name))
   end

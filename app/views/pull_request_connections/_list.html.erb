@@ -83,7 +83,7 @@
       <tr class="pr-connection-row pr-connection-row--inherited" data-provider="<%= connection.provider %>">
         <td class="name"><span class="pr-instances__name"><%= pull_request_provider_icon(connection.instance, size: 14) %><%= connection.instance.name %></span></td>
         <td class="pr-connections__path"><%= connection.path %></td>
-        <td class="pr-connections__project"><%= connection.project.visible? ? link_to_project(connection.project) : connection.project.name %></td>
+        <td class="pr-connections__project"><%= connection.project.visible? ? link_to_project(connection.project) : '—' %></td>
       </tr>
     <% end %>
     </tbody>

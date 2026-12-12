@@ -60,7 +60,7 @@ class PullRequestWebhooksController < ActionController::Base
     else
       event = request.headers['X-GitHub-Event']
       if RedminePullRequests::GithubClient::DETAIL_EVENTS.include?(event)
-        return unless covered?(payload.dig('repository', 'full_name'))
+        return unless covered?(payload_dig('repository', 'full_name'))
       end
       update_reviewed_issues if event == 'pull_request_review'
       refresh_pull_requests RedminePullRequests::GithubClient.affected_pull_requests(@instance, event, payload)
@@ -73,7 +73,7 @@ class PullRequestWebhooksController < ActionController::Base
     else
       event = request.headers['X-Gitlab-Event']
       if RedminePullRequests::GitlabClient::DETAIL_EVENTS.include?(event)
-        return unless covered?(payload.dig('project', 'path_with_namespace'))
+        return unless covered?(payload_dig('project', 'path_with_namespace'))
       end
       refresh_pull_requests RedminePullRequests::GitlabClient.affected_pull_requests(@instance, event, payload)
     end
@@ -125,6 +125,12 @@ class PullRequestWebhooksController < ActionController::Base
     @payload ||= JSON.parse(request.raw_post).tap do |payload|
       raise JSON::ParserError, 'not an object' unless payload.is_a?(Hash)
     end
+  end
+
+  def payload_dig(*keys)
+    payload.dig(*keys)
+  rescue TypeError
+    raise RedminePullRequests::InvalidPayload, 'invalid payload'
   end
 
   def process_event(event)

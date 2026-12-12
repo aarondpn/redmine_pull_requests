@@ -117,15 +117,16 @@ class PullRequest < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRec
   # connection whose payload is assigned now (a delayed delivery of the same
   # webhook), not if another source says otherwise
   def keep_merge?
-    return false unless persisted? && state_changed? && state_was == 'merged'
+    return false unless persisted? && will_save_change_to_state? && state_in_database == 'merged'
 
-    verified_was || (!verified? && payload_connection_id_was.present? && payload_connection_id_was == payload_connection_id)
+    verified_in_database ||
+      (!verified? && payload_connection_id_in_database.present? && payload_connection_id_in_database == payload_connection_id)
   end
 
   def keep_merge
     self.state = 'merged'
     %w(merged_at merged_by_login closed_at).each do |attribute|
-      self[attribute] = attribute_was(attribute) if self[attribute].blank?
+      self[attribute] = attribute_in_database(attribute) if self[attribute].blank?
     end
   end
 
@@ -207,24 +208,29 @@ class PullRequest < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRec
   # A branch created from the issue for the pull request (PullRequestBranch)
   # is removed from the issue once the pull request is linked.
   def link_issue(issue, user: nil, source: 'manual', mention: false)
-    PullRequestBranch.resolve(self, issue)
     if (link = issue_pull_requests.find_by(issue_id: issue.id))
       # linked by hand after a webhook linked the issue: the link doesn't follow the text any more
       link.update_columns(source: 'manual', user_id: user&.id, mention: false) if source == 'manual' && link.source == 'webhook'
+      PullRequestBranch.resolve(self, issue)
       return
     end
 
-    IssuePullRequest.transaction(requires_new: true) do
+    link = IssuePullRequest.transaction(requires_new: true) do
       issue_pull_requests.create!(issue: issue, user: user, source: source, mention: mention)
     end
+    PullRequestBranch.resolve(self, issue)
+    link
   rescue ActiveRecord::RecordNotUnique
+    PullRequestBranch.resolve(self, issue)
     nil
   end
 
-  # Saves the pull request and returns it. If a webhook created the same pull
-  # request in the meantime, the details are saved to that record instead,
-  # which is returned.
+  # Saves the verified pull request and returns it. If a webhook created the
+  # same pull request in the meantime, the details are saved to that record
+  # instead, which is returned.
   def save_or_merge!
+    raise ArgumentError, 'only verified pull requests can be merged' unless verified?
+
     save!
     self
   rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
@@ -232,7 +238,7 @@ class PullRequest < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRec
 
     existing = PullRequest.find_or_initialize_by_reference(instance, repository, number)
     details = attributes.except('id', 'created_at', 'updated_at', 'verified', 'payload_connection_id').compact
-    verified? ? existing.assign_verified_details(details) : existing.assign_attributes(details)
+    existing.assign_verified_details(details)
     existing.save!
     existing
   end

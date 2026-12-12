@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Several GitHub and GitLab instances, e.g. github.com next to a GitHub Enterprise server or several self-managed GitLabs, listed in the plugin settings and edited on pages of their own: URL, API URL (derived from the URL if left blank), access token, webhook secret and a webhook URL per instance. The same repository and number on two instances are two pull requests
-- Upgrading: the migration turns the GitHub and GitLab plugin settings into a default instance each (github.com and gitlab.com if they were never changed) and moves the existing pull requests to them. Webhooks sent to `/pull_requests/github/webhook` and `/pull_requests/gitlab/webhook` and the `REDMINE_PR_*` environment variables keep working for the default instances. github.com and gitlab.com URLs are only linked while there is an instance for them: if 1.2 was set up for GitHub Enterprise or a self-managed GitLab, add a github.com or gitlab.com instance to keep linking those. Rolling the migration back deletes the pull requests of the other instances
+- Upgrading: run `redmine:plugins:migrate` (and `assets:precompile` on Redmine 6.0+) and grant the new *Create branches and merge requests* permission to the roles that should create branches. Migration 008 turns the GitHub and GitLab plugin settings into a default instance each (github.com and gitlab.com if they were never changed) and moves the existing pull requests to them. Webhooks sent to `/pull_requests/github/webhook` and `/pull_requests/gitlab/webhook` and the `REDMINE_PR_*` environment variables keep working for the default instances. github.com and gitlab.com URLs are only linked while there is an instance for them: if 1.2 was set up for GitHub Enterprise or a self-managed GitLab, add a github.com or gitlab.com instance to keep linking those. Rolling migration 008 back deletes the pull requests of the other instances
 - Access tokens and webhook secrets are encrypted in the database when Redmine has a `database_cipher_key`, and included in `rake db:encrypt` and `db:decrypt`
 - Deleting an instance with pull requests, connections or branches created from issues, or a default instance, has to be confirmed on a page that lists what is removed from Redmine and says that the issues and the pull requests on GitHub or GitLab are not changed
 - The issue page names the instance of a pull request when there are several of its provider
@@ -21,7 +21,6 @@
 - Buttons to copy the webhook URLs and generated secrets; in the instance list the webhook URL stays on one line
 - The default instance of a provider can't be unticked, only moved to another instance of the provider
 - Deleting an instance deletes its pull requests, their links, activities and branches in a few statements
-- Upgrading: run `redmine:plugins:migrate` (new tables and columns for branches, project templates and verified pull requests) and grant the new permission to the roles that should create branches
 
 ## 1.2.0
 

@@ -35,7 +35,7 @@
     </div>
   <% else %>
   <% hints = { 'github' => l(:text_pull_request_branch_hint_github, title: @title),
-               'gitlab' => l(:text_pull_request_branch_hint_gitlab, title: "Draft: #{@title}") } %>
+               'gitlab' => l(:text_pull_request_branch_hint_gitlab, title: RedminePullRequests::GitlabClient.draft_title(@title)) } %>
   <div class="pr-link-form__row pr-branch-form__row">
     <div class="pr-branch-form__field pr-branch-form__field--repository" title="<%= l(:field_pull_request_branch_repository) %>">
       <label for="pull_request_branch_repository">
