@@ -1,0 +1,14 @@
+<div class="contextual">
+  <%= delete_link project_pull_request_connection_path(@project, @connection) %>
+</div>
+
+<%= pull_request_connection_title "#{@connection.instance.name}: #{@connection.path_was}" %>
+
+<%= labelled_form_for :pull_request_connection, @connection, url: project_pull_request_connection_path(@project, @connection),
+                      method: :patch, html: { id: 'pull-request-connection-form', autocomplete: 'off' } do |f| %>
+  <%= render partial: 'pull_request_connections/form', locals: { f: f } %>
+  <%= submit_tag l(:button_save) %>
+  <%= link_to l(:button_cancel), settings_project_path(@project, tab: 'pull_requests') %>
+<% end %>
+
+<%= render partial: 'pull_request_connections/setup' %>

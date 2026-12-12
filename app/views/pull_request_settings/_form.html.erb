@@ -13,5 +13,11 @@
     </em>
   </p>
 </div>
+<% templates = RedminePullRequests::Templates %>
+<%= render partial: 'pull_request_settings/templates',
+           locals: { intro: l(:text_pull_request_templates_project),
+                     param_names: templates::NAMES.index_with { |name| "templates[#{name}]" },
+                     values: templates::NAMES.index_with { |name| setting.send("#{name}_template") },
+                     placeholders: templates::NAMES.index_with { |name| templates.global(name) } } %>
 <%= submit_tag l(:button_save) %>
 <% end %>

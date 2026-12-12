@@ -1,0 +1,93 @@
+<%# Project settings » Pull requests: the connections of the project, edited on their own pages
+    (PullRequestConnectionsController), and those inherited from parent projects. Tokens and secrets are never rendered. %>
+<% connections = @project.pull_request_connections.sorted.to_a %>
+<% inherited = PullRequestConnection.inherited_by(@project) %>
+<% instances = PullRequestInstance.exists? %>
+<% content_for :header_tags do %>
+  <%= stylesheet_link_tag 'pull_requests', plugin: 'redmine_pull_requests' %>
+  <%= javascript_include_tag 'pull_requests', plugin: 'redmine_pull_requests' %>
+<% end %>
+<fieldset class="box pr-connections" id="pull-request-connections">
+  <legend><%= l(:label_pull_request_connection_plural) %></legend>
+  <% if instances %>
+  <div class="contextual">
+    <%= link_to pull_request_icon_label('add', l(:label_pull_request_connection_new)),
+                new_project_pull_request_connection_path(@project), class: 'icon icon-add' %>
+  </div>
+  <% end %>
+  <p class="pr-connections__intro"><em class="info"><%= l(:text_pull_request_connections) %></em></p>
+  <% unless instances %>
+  <p class="warning pr-connections__no-instances">
+    <%= l(:text_pull_request_connection_no_instances) %>
+    <%= link_to l(:button_configure), plugin_settings_path('redmine_pull_requests') if User.current.admin? %>
+  </p>
+  <% end %>
+  <% if connections.any? %>
+  <div class="autoscroll">
+  <table class="list pr-connections__list">
+    <thead>
+      <tr>
+        <th><%= l(:field_pull_request_connection_instance) %></th>
+        <th><%= l(:field_pull_request_connection_path) %></th>
+        <th><%= l(:field_pull_request_connection_include_subprojects) %></th>
+        <th><%= l(:setting_pull_request_token) %></th>
+        <th><%= l(:setting_pull_request_webhook_url) %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+    <% connections.each do |connection| %>
+      <tr id="pull-request-connection-<%= connection.id %>" class="pr-connection-row" data-provider="<%= connection.provider %>">
+        <td class="name"><span class="pr-instances__name"><%= pull_request_provider_icon(connection.instance, size: 14) %><%= connection.instance.name %></span></td>
+        <td class="pr-connections__path"><%= link_to connection.path, edit_project_pull_request_connection_path(@project, connection) %></td>
+        <td class="pr-connections__subprojects"><%= checked_image connection.include_subprojects? %></td>
+        <td class="pr-connections__token">
+          <%= connection.token.present? ? l(:label_pull_request_connection_token_own) : l(:label_pull_request_connection_token_instance) %>
+        </td>
+        <td class="pr-connections__webhook">
+          <%= pull_request_copyable(pull_request_connection_hook_url_tag(connection, title: pull_request_connection_hook_url(connection)),
+                                    pull_request_connection_hook_url(connection), "#{connection.path}: #{l(:setting_pull_request_webhook_url)}") %>
+        </td>
+        <td class="buttons">
+          <%= link_to pull_request_icon_label('edit', l(:button_edit)), edit_project_pull_request_connection_path(@project, connection),
+                      class: 'icon icon-edit' %>
+          <%= delete_link project_pull_request_connection_path(@project, connection) %>
+        </td>
+      </tr>
+    <% end %>
+    </tbody>
+  </table>
+  </div>
+  <% elsif instances %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+  <% end %>
+  <p class="pr-connections__intro"><em class="info"><%= l(:text_pull_request_connection_manual_links) %></em></p>
+</fieldset>
+
+<% if inherited.any? %>
+<%# Read-only: no tokens, secrets or webhook URLs of other projects %>
+<fieldset class="box pr-connections" id="pull-request-inherited-connections">
+  <legend><%= l(:label_pull_request_connection_inherited) %></legend>
+  <p class="pr-connections__intro"><em class="info"><%= l(:text_pull_request_connection_inherited) %></em></p>
+  <div class="autoscroll">
+  <table class="list pr-connections__list">
+    <thead>
+      <tr>
+        <th><%= l(:field_pull_request_connection_instance) %></th>
+        <th><%= l(:field_pull_request_connection_path) %></th>
+        <th><%= l(:label_project) %></th>
+      </tr>
+    </thead>
+    <tbody>
+    <% inherited.each do |connection| %>
+      <tr class="pr-connection-row pr-connection-row--inherited" data-provider="<%= connection.provider %>">
+        <td class="name"><span class="pr-instances__name"><%= pull_request_provider_icon(connection.instance, size: 14) %><%= connection.instance.name %></span></td>
+        <td class="pr-connections__path"><%= connection.path %></td>
+        <td class="pr-connections__project"><%= connection.project.visible? ? link_to_project(connection.project) : connection.project.name %></td>
+      </tr>
+    <% end %>
+    </tbody>
+  </table>
+  </div>
+</fieldset>
+<% end %>

@@ -1,0 +1,5 @@
+api.array :branches, api_meta(total_count: @branches.size) do
+  @branches.each do |branch|
+    render_pull_request_branch_api(api, branch)
+  end
+end

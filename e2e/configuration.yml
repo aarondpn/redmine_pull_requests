@@ -1,0 +1,4 @@
+# Tokens and webhook secrets of the instances are encrypted in the database,
+# like on an installation with a cipher key. docker-compose.yml copies this file into the container.
+production:
+  database_cipher_key: e2e-not-so-secret-cipher-key

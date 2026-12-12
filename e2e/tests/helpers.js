@@ -1,4 +1,7 @@
+import { execFileSync } from 'node:child_process'
 import { createHmac } from 'node:crypto'
+import { dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 
 export const ADMIN_API_KEY = 'e2e0000000000000000000000000000000000000'
@@ -10,6 +13,14 @@ export const API_KEYS = {
 }
 export const WEBHOOK_SECRET = 'e2e-webhook-secret'
 export const GITLAB_WEBHOOK_SECRET = 'e2e-gitlab-secret'
+// A second GitHub instance, served by the mock API under /ghe (see mock-api/server.mjs)
+export const GHE = {
+  name: 'GitHub Enterprise',
+  webUrl: 'https://github.example.com',
+  apiUrl: 'http://mock-api:4010/ghe/api/v3',
+  token: 'e2e-ghe-token',
+  secret: 'e2e-ghe-secret',
+}
 export const MOCK_API_URL = process.env.MOCK_API_URL || 'http://localhost:4010'
 
 export const USERS = {
@@ -89,6 +100,61 @@ export async function setPluginSettings(page, settings) {
   await expect(page.locator('#flash_notice')).toBeVisible()
 }
 
+// The row of an instance in the plugin settings
+export function instanceRow(page, name) {
+  return page.locator('#pull-request-instances tr', { has: page.getByRole('link', { name, exact: true }) })
+}
+
+// Adds a GitHub or GitLab instance in the plugin settings, returns its id and
+// the path of its webhook URL. Needs a logged in admin.
+export async function createInstance(page, provider, { name, webUrl, apiUrl = '', token = '', secret = '', isDefault = false }) {
+  await page.goto('/settings/plugin/redmine_pull_requests')
+  await page.getByRole('link', { name: `New ${provider === 'gitlab' ? 'GitLab' : 'GitHub'} instance` }).click()
+  await page.locator('#pull_request_instance_name').fill(name)
+  await page.locator('#pull_request_instance_web_url').fill(webUrl)
+  await page.locator('#pull_request_instance_api_url').fill(apiUrl)
+  await page.locator('#pull_request_instance_token').fill(token)
+  await page.locator('#pull_request_instance_webhook_secret').fill(secret)
+  if (isDefault) await page.locator('#pull_request_instance_is_default').check()
+  await page.getByRole('button', { name: 'Create' }).click()
+  await expect(page.locator('#flash_notice')).toHaveText('Successful creation.')
+  const row = instanceRow(page, name)
+  const id = (await row.getAttribute('id')).replace('pull-request-instance-', '')
+  const webhook = new URL(await row.locator('.pr-webhook-url').textContent()).pathname
+  return { id, webhook }
+}
+
+// Deletes an instance in the plugin settings, also when that has to be
+// confirmed on a page of its own. Needs a logged in admin.
+export async function deleteInstance(page, name) {
+  await page.goto('/settings/plugin/redmine_pull_requests')
+  const row = instanceRow(page, name)
+  if (!(await row.count())) return
+  page.once('dialog', (dialog) => dialog.accept())
+  await row.getByRole('link', { name: 'Delete' }).click()
+  const confirm = page.locator('#pull-request-instance-destroy')
+  await expect(confirm.or(page.locator('#flash_notice'))).toBeVisible()
+  if (await confirm.isVisible()) {
+    await confirm.getByRole('checkbox').check()
+    await confirm.getByRole('button', { name: 'Delete' }).click()
+  }
+  await expect(page.locator('#flash_notice')).toHaveText('Successful deletion.')
+}
+
+// Opens the edit page of an instance. Needs a logged in admin.
+export async function editInstance(page, name) {
+  await page.goto('/settings/plugin/redmine_pull_requests')
+  await instanceRow(page, name).getByRole('link', { name: 'Edit' }).click()
+}
+
+// Runs Ruby code in the Redmine container of the docker compose stack (bin/rails
+// runner) and returns what it prints, for what the UI and the API can't do:
+// records as an older version left them, the queries of an operation
+export function runRails(code) {
+  const cwd = dirname(dirname(fileURLToPath(import.meta.url)))
+  return execFileSync('docker', ['compose', 'exec', '-T', 'redmine', 'bin/rails', 'runner', code], { cwd, encoding: 'utf8' })
+}
+
 export async function resetMockApi(request) {
   await request.post(`${MOCK_API_URL}/__reset`)
 }
@@ -107,17 +173,18 @@ export async function updateGitlabMergeRequest(request, reference, attrs) {
   return response.json()
 }
 
-export async function sendWebhook(request, payload, { secret = WEBHOOK_SECRET, event = 'pull_request' } = {}) {
+// To the webhook URL of the default GitHub instance, or of another instance with url
+export async function sendWebhook(request, payload, { secret = WEBHOOK_SECRET, event = 'pull_request', url = '/pull_requests/github/webhook' } = {}) {
   const body = JSON.stringify(payload)
   const signature = 'sha256=' + createHmac('sha256', secret).update(body).digest('hex')
-  return request.post('/pull_requests/github/webhook', {
+  return request.post(url, {
     headers: { 'Content-Type': 'application/json', 'X-GitHub-Event': event, 'X-Hub-Signature-256': signature },
     data: body,
   })
 }
 
-export async function sendGitlabWebhook(request, payload, { token = GITLAB_WEBHOOK_SECRET, event = 'Merge Request Hook' } = {}) {
-  return request.post('/pull_requests/gitlab/webhook', {
+export async function sendGitlabWebhook(request, payload, { token = GITLAB_WEBHOOK_SECRET, event = 'Merge Request Hook', url = '/pull_requests/gitlab/webhook' } = {}) {
+  return request.post(url, {
     headers: { 'Content-Type': 'application/json', 'X-Gitlab-Event': event, 'X-Gitlab-Token': token },
     data: JSON.stringify(payload),
   })
@@ -204,14 +271,20 @@ export async function linkPullRequests(page, urls) {
   ])
 }
 
-// Creates a project with the pull requests module, the manager as Manager and
-// dev as Developer
-export async function createProject(request, { repositories } = {}) {
+// Creates a project with the pull requests module (or the given modules),
+// as a subproject of parent (id) if given, the manager as Manager and dev as
+// Developer
+let lastProject = 0
+export async function createProject(request, { parent, modules = ['issue_tracking', 'pull_requests'] } = {}) {
   const headers = { 'X-Redmine-API-Key': ADMIN_API_KEY }
-  const identifier = `e2e-${Date.now()}`
+  const identifier = `e2e-${Date.now()}-${++lastProject}`
   const response = await request.post('/projects.json', {
     headers,
-    data: { project: { name: identifier, identifier, is_public: false, enabled_module_names: ['issue_tracking', 'pull_requests'] } },
+    data: {
+      project: {
+        name: identifier, identifier, is_public: false, enabled_module_names: modules, ...(parent ? { parent_id: parent, inherit_members: false } : {}),
+      },
+    },
   })
   expect(response.status()).toBe(201)
   const project = (await response.json()).project
@@ -226,6 +299,95 @@ export async function createProject(request, { repositories } = {}) {
   return project
 }
 
+// Sets the allowed repositories of a project in its settings. Needs a logged
+// in manager or admin.
+export async function setAllowedRepositories(page, project, repositories) {
+  await page.goto(`/projects/${project.identifier}/settings/pull_requests`)
+  await page.getByLabel('Allowed repositories').fill(repositories)
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('#flash_notice')).toBeVisible()
+}
+
+// The row of a connection in the project settings
+export function connectionRow(page, path) {
+  return page.locator('#pull-request-connections tr', { has: page.getByRole('link', { name: path, exact: true }) })
+}
+
+// Adds a connection to a project in its settings, returns its id, the path
+// of its webhook URL and its webhook secret (the given or the generated one).
+// Needs a logged in manager or admin.
+export async function createConnection(page, project, { instance = 'GitHub', path, includeSubprojects = false, token = '', secret = '' }) {
+  await page.goto(`/projects/${project.identifier}/settings/pull_requests`)
+  await page.locator('#pull-request-connections').getByRole('link', { name: 'New connection' }).click()
+  const option = page.locator('#pull_request_connection_instance_id option', { hasText: new RegExp(`^${instance} \\(`) })
+  await page.locator('#pull_request_connection_instance_id').selectOption(await option.getAttribute('value'))
+  await page.getByLabel('Path').fill(path)
+  await page.getByLabel('Include subprojects').setChecked(includeSubprojects)
+  await page.locator('#pull_request_connection_token').fill(token)
+  await page.locator('#pull_request_connection_webhook_secret').fill(secret)
+  await page.getByRole('button', { name: 'Create' }).click()
+  await expect(page.locator('#flash_notice')).toHaveText('Successful creation.')
+  const webhook = new URL(await page.locator('#pull_request_connection_webhook_url').textContent()).pathname
+  const id = (await page.locator('#pull-request-connection-form').getAttribute('action')).split('/').pop()
+  const generated = page.locator('#pull_request_connection_generated_secret')
+  // url and secret are the options of sendWebhook
+  return { id, webhook, url: webhook, secret: secret || (await generated.textContent()) }
+}
+
+// Opens the edit page of a connection. Needs a logged in manager or admin.
+export async function editConnection(page, project, path) {
+  await page.goto(`/projects/${project.identifier}/settings/pull_requests`)
+  await connectionRow(page, path).getByRole('link', { name: 'Edit' }).click()
+}
+
 export async function csrfToken(page) {
   return page.locator('meta[name=csrf-token]').getAttribute('content')
+}
+
+// Tokens of connections that create branches and merge requests in the mock
+// API (see mock-api/server.mjs): the write tokens may push, the read-only ones
+// get 403 like a token without write access
+export const WRITE_TOKENS = { github: 'e2e-write-github-token', gitlab: 'e2e-write-gitlab-token' }
+export const READONLY_TOKENS = { github: 'e2e-readonly-github-token', gitlab: 'e2e-readonly-gitlab-token' }
+
+// The branch requests the mock API received since the last reset ("GET /orgs/acme/repos", ...)
+export async function mockRequests(request) {
+  return (await request.get(`${MOCK_API_URL}/__requests`)).json()
+}
+
+// The branches and merge requests created in the mock API since the last reset
+export async function mockCreated(request) {
+  return (await request.get(`${MOCK_API_URL}/__created`)).json()
+}
+
+// Opens the form that creates a branch in the issue's pull request panel
+export async function openBranchForm(page) {
+  await panel(page).locator('[data-pr-branch-toggle]').click()
+  await expect(page.locator('#new-pull-request-branch-form')).toBeVisible()
+}
+
+// Fills in the form (repository by its label) and submits it
+export async function submitBranchForm(page, { repository, base, name } = {}) {
+  const form = page.locator('#new-pull-request-branch-form')
+  if (repository) {
+    const option = form.locator('#pull_request_branch_repository option', { hasText: new RegExp(`^${repository}$`) })
+    await form.locator('#pull_request_branch_repository').selectOption(await option.getAttribute('value'))
+  }
+  if (base !== undefined) await form.locator('#pull_request_branch_base').fill(base)
+  if (name !== undefined) await form.locator('#pull_request_branch_name').fill(name)
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/pull_request_branches')),
+    form.locator('[type="submit"]').click(),
+  ])
+}
+
+// Adds a user to a project with a role, by API
+export async function addMember(request, project, login, roleName) {
+  const headers = { 'X-Redmine-API-Key': ADMIN_API_KEY }
+  const roles = (await (await request.get('/roles.json', { headers })).json()).roles
+  const [user] = (await (await request.get(`/users.json?name=${login}`, { headers })).json()).users
+  const response = await request.post(`/projects/${project.identifier}/memberships.json`, {
+    headers, data: { membership: { user_id: user.id, role_ids: [roles.find((r) => r.name === roleName).id] } },
+  })
+  expect(response.status()).toBe(201)
 }

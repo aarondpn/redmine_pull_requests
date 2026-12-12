@@ -10,13 +10,17 @@ services:
     environment:
       REDMINE_PLUGINS_MIGRATE: "1"
       SECRET_KEY_BASE: e2e-not-so-secret-key-base
-    # SQLite with a busy timeout (see database.yml), copied in before the image's
-    # entrypoint runs, which only generates a database.yml if there is none
-    entrypoint: ["/bin/sh", "-c", "cp /e2e/database.yml config/database.yml && exec /docker-entrypoint.sh \"$$@\"", "--"]
+      # the default GitLab instance takes its token from the environment, the stored one is ignored
+      REDMINE_PR_GITLAB_TOKEN: e2e-gitlab-token
+    # SQLite with a busy timeout (see database.yml) and a cipher key
+    # (configuration.yml), copied in before the image's entrypoint runs, which
+    # only generates a database.yml if there is none
+    entrypoint: ["/bin/sh", "-c", "cp /e2e/database.yml config/database.yml && cp /e2e/configuration.yml config/configuration.yml && exec /docker-entrypoint.sh \"$$@\"", "--"]
     command: ["rails", "server", "-b", "0.0.0.0"]
     volumes:
       - ..:/usr/src/redmine/plugins/redmine_pull_requests:ro
       - ./database.yml:/e2e/database.yml:ro
+      - ./configuration.yml:/e2e/configuration.yml:ro
     depends_on:
       - mock-api
     healthcheck:

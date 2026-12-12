@@ -206,6 +206,21 @@
 .pull-requests .pr-provider--github { color: var(--pr-text); }
 .pull-requests .pr-provider--gitlab { color: #fc6d26; }
 
+/* Name of the instance when there are several of the provider */
+.pull-requests .pr-instance {
+  display: inline-block;
+  margin-inline-end: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--pr-border);
+  border-radius: 2em;
+  color: var(--pr-muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+
 .pull-requests a.pr-repo:hover {
   color: #0969da;
 }
@@ -391,7 +406,8 @@
   margin-inline-start: -4px;
 }
 
-.pull-requests a.pr-action {
+.pull-requests a.pr-action,
+.pull-requests button.pr-action {
   display: grid;
   place-items: center;
   inline-size: 28px;
@@ -401,20 +417,42 @@
   transition: background-color 0.1s ease, color 0.1s ease;
 }
 
+/* the dismiss button of a branch (a form, button_to), looks like the links */
+.pull-requests form.pr-action-form {
+  display: contents;
+}
+
+.pull-requests button.pr-action {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  line-height: 1;
+  min-height: 0;
+  cursor: pointer;
+}
+
 .pull-requests a.pr-action:hover,
-.pull-requests a.pr-action:focus-visible {
+.pull-requests a.pr-action:focus-visible,
+.pull-requests button.pr-action:hover,
+.pull-requests button.pr-action:focus-visible {
   background: var(--pr-subtle-bg);
   color: var(--pr-text);
   text-decoration: none;
 }
 
 .pull-requests a.pr-action--unlink:hover,
-.pull-requests a.pr-action--unlink:focus-visible {
+.pull-requests a.pr-action--unlink:focus-visible,
+.pull-requests button.pr-action--unlink:hover,
+.pull-requests button.pr-action--unlink:focus-visible {
   background: #ffebe9;
   color: var(--pr-closed-fg);
 }
 
-.pull-requests a.pr-action:focus-visible {
+.pull-requests a.pr-action:focus-visible,
+.pull-requests button.pr-action:focus-visible {
   outline: 2px solid #0969da;
   outline-offset: -2px;
 }
@@ -436,7 +474,8 @@
   gap: 8px;
 }
 
-.pull-requests .pr-link-form__field {
+.pull-requests .pr-link-form__field,
+.pull-requests .pr-branch-form__field {
   flex: 1 1 auto;
   display: flex;
   align-items: center;
@@ -452,14 +491,17 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.pull-requests .pr-link-form__field:focus-within {
+.pull-requests .pr-link-form__field:focus-within,
+.pull-requests .pr-branch-form__field:focus-within {
   border-color: #0969da;
   box-shadow: inset 0 0 0 1px #0969da;
 }
 
 /* Reset Redmine's input styles, the surrounding label draws the field */
 .pull-requests .pr-link-form__field input[type="text"],
-.pull-requests .pr-link-form__field input[type="text"]:focus {
+.pull-requests .pr-link-form__field input[type="text"]:focus,
+.pull-requests .pr-branch-form__field input[type="text"],
+.pull-requests .pr-branch-form__field input[type="text"]:focus {
   flex: 1 1 auto;
   min-inline-size: 0;
   block-size: 100%;
@@ -473,7 +515,8 @@
   outline: none;
 }
 
-.pull-requests .pr-link-form__field input::placeholder {
+.pull-requests .pr-link-form__field input::placeholder,
+.pull-requests .pr-branch-form__field input::placeholder {
   color: var(--pr-muted);
   opacity: 1;
 }
@@ -745,6 +788,206 @@
   transform: rotate(180deg);
 }
 
+/* Branches created from the issue without a pull request yet */
+
+.pull-requests .pr-branch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.pull-requests .pr--branch { --pr-color: #0969da; --pr-fg: #0969da; }
+.pull-requests .pr--branch-failed { --pr-color: #bf8700; --pr-fg: #9a6700; }
+
+.pull-requests a.pr-branch-title {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+}
+
+.pull-requests .pr-state--branch {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--pr-border);
+  color: var(--pr-fg);
+}
+
+.pull-requests a.pr-button.pr-branch-open {
+  block-size: 28px;
+  padding: 0 10px;
+  font-size: 0.75rem;
+  line-height: 26px;
+  white-space: nowrap;
+}
+
+.pull-requests .pr-branch-error {
+  margin: 6px 0 0;
+  color: #82071e;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* Create branch form, loaded when it is opened: one row like the link form,
+   its select and inputs drawn like the link form's field (shared rules above) */
+
+.pull-requests .pr-branch-form-container[hidden] {
+  display: none;
+}
+
+.pull-requests .pr-branch-form__row {
+  flex-wrap: wrap;
+}
+
+/* the repository as wide as its longest path up to a limit (longer paths
+   are cut, the whole path is the tooltip), the branch name gets the rest */
+.pull-requests .pr-branch-form__field--repository {
+  flex: 0 1 auto;
+  min-inline-size: 9em;
+  max-inline-size: 17em;
+}
+
+/* base branch, arrow and branch name stay on one line, the name takes the rest of the row */
+.pull-requests .pr-branch-form__branches {
+  flex: 1 1 25em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.pull-requests .pr-branch-form__field--base {
+  flex: 0 1 8.5em;
+  min-inline-size: 6em;
+}
+
+.pull-requests .pr-branch-form__field--name {
+  flex: 1 1 12em;
+  min-inline-size: 8em;
+}
+
+.pull-requests .pr-branch-form__arrow {
+  flex: none;
+  color: var(--pr-muted);
+}
+
+html[dir="rtl"] .pull-requests .pr-branch-form__arrow {
+  transform: scaleX(-1);
+}
+
+.pull-requests .pr-branch-form__field label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin: 0;
+  cursor: inherit;
+}
+
+/* Reset Redmine's select styles (they differ between versions), the
+   surrounding field draws it; the select reaches under the chevron so that
+   it opens on a click on it as well */
+.pull-requests .pr-branch-form__field select,
+.pull-requests .pr-branch-form__field select:focus {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: none;
+  block-size: 100%;
+  margin: 0;
+  margin-inline-end: -26px;
+  padding: 0;
+  padding-inline-end: 26px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pr-text);
+  font: inherit;
+  text-overflow: ellipsis;
+  box-shadow: none;
+  outline: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.pull-requests .pr-branch-form__chevron {
+  flex: none;
+  pointer-events: none;
+}
+
+.pull-requests .pr-branch-form__field--repository {
+  cursor: pointer;
+}
+
+/* Chrome's button for the base branch suggestions, which also open on a click into the field */
+.pull-requests .pr-branch-form__field input::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+
+/* while the branches of another repository are loaded */
+.pull-requests .pr-branch-form__field .pr-spinner,
+.pull-requests .pr-branch-form__field.is-loading .octicon {
+  display: none;
+}
+
+.pull-requests .pr-branch-form__field.is-loading .pr-spinner {
+  display: block;
+}
+
+.pull-requests .pr-spinner {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 16px;
+  block-size: 16px;
+  border: 2px solid var(--pr-border);
+  border-block-start-color: var(--pr-muted);
+  border-radius: 50%;
+  animation: pr-spin 0.8s linear infinite;
+}
+
+@keyframes pr-spin {
+  to { transform: rotate(360deg); }
+}
+
+.pull-requests .pr-branch-form__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+/* while the form is loaded, as high as the form */
+.pull-requests .pr-branch-form--loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 32px;
+  color: var(--pr-muted);
+}
+
+.pull-requests .pr-branch-form__empty {
+  flex: 1 1 auto;
+}
+
+.pull-requests .pr-branch-form .pr-errors {
+  margin: 8px 0 0;
+}
+
+.pull-requests .pr-branch-form .pr-errors[hidden] {
+  display: none;
+}
+
+.pull-requests .pr-branch-form .pr-branch-form__load-errors {
+  margin: 0 0 10px;
+}
+
+/* the hint about creating branches next to the one about repositories */
+.pull-requests .pr-repositories-hint + .pr-branches-hint {
+  margin-block-start: -6px;
+}
+
 /* Small screens (responsive layout) */
 
 @media screen and (max-width: 899px) {
@@ -764,6 +1007,44 @@
   .pull-requests .pr-link-form__row {
     flex-wrap: wrap;
   }
+
+  /* repository and branches share the first line, the buttons wrap below */
+  .pull-requests .pr-branch-form__field--repository {
+    flex: 1 1 12em;
+    max-inline-size: none;
+  }
+
+  .pull-requests .pr-branch-form__branches {
+    flex: 2 1 20em;
+  }
+}
+
+/* Wide screens: room for longer repository paths next to the whole branch name */
+
+@media screen and (min-width: 1600px) {
+  .pull-requests .pr-branch-form__field--repository {
+    max-inline-size: 20em;
+  }
+}
+
+/* Narrow screens: the create branch form stacks, the buttons stay side by side */
+
+@media screen and (max-width: 599px) {
+  .pull-requests .pr-branch-form__field--repository,
+  .pull-requests .pr-branch-form__branches,
+  .pull-requests .pr-branch-form__field--base,
+  .pull-requests .pr-branch-form__field--name {
+    flex: 1 1 100%;
+    max-inline-size: none;
+  }
+
+  .pull-requests .pr-branch-form__branches {
+    flex-wrap: wrap;
+  }
+
+  .pull-requests .pr-branch-form__arrow {
+    display: none;
+  }
 }
 
 /* Print: no buttons, every pull request with all details (!important beats
@@ -773,6 +1054,8 @@
   .pull-requests .pr-header__actions,
   .pull-requests .pr-repositories-hint,
   .pull-requests .pr-link-form,
+  .pull-requests .pr-branch-form-container,
+  .pull-requests .pr-branch-open,
   .pull-requests .pr-actions,
   .pull-requests .pr-toggle,
   .pull-requests .pr-compact-repo,
@@ -805,4 +1088,204 @@
   .pull-requests * {
     transition: none !important;
   }
+
+  .pull-requests .pr-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+/* Administration » Plugins » Pull Requests: the GitHub and GitLab instances */
+
+/* full width above the list, not indented like the settings below */
+fieldset.pr-instances p.pr-instances__intro,
+fieldset.pr-connections p.pr-connections__intro {
+  padding-inline-start: 0;
+}
+
+.pr-instances table.list td.pr-instances__webhook,
+.pr-connections table.list td.pr-connections__webhook,
+.pr-connections table.list td.pr-connections__path,
+.pr-connections table.list td.pr-connections__project {
+  text-align: start;
+}
+
+/* the URL of the instance below its name */
+.pr-instances .pr-instances__url {
+  display: block;
+  padding-inline-start: 20px;
+  color: #6e7781;
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+
+/* breaks before the key of the webhook URL (<wbr>), anywhere only if it still doesn't fit */
+.pr-instances .pr-webhook-url,
+.pr-instance-form .pr-webhook-url,
+.pr-connections .pr-webhook-url,
+.pr-connection-setup .pr-webhook-url {
+  font-size: 0.9em;
+  overflow-wrap: break-word;
+}
+
+/* In the lists the webhook URL takes the remaining width on one line, cut
+   with an ellipsis if it doesn't fit; the button copies all of it */
+.pr-instances table.list td.pr-instances__webhook,
+.pr-connections table.list td.pr-connections__webhook {
+  inline-size: 100%;
+  max-inline-size: 0;
+}
+
+.pr-instances td .pr-copyable,
+.pr-connections td .pr-copyable {
+  display: flex;
+  align-items: center;
+}
+
+.pr-instances td .pr-webhook-url,
+.pr-connections td .pr-webhook-url {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Chrome breaks at <wbr> despite nowrap */
+.pr-instances td .pr-webhook-url wbr,
+.pr-connections td .pr-webhook-url wbr {
+  display: none;
+}
+
+/* A webhook URL or secret with a button that copies it */
+.pr-copyable code {
+  user-select: all;
+}
+
+.pr-copyable button.pr-copy {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  margin: 0;
+  margin-inline-start: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background-color: transparent;
+  color: #6e7781;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.pr-copyable button.pr-copy:hover,
+.pr-copyable button.pr-copy:focus-visible {
+  background-color: #eaeef2;
+  color: #1f2328;
+}
+
+.pr-copyable button.pr-copy .icon-only {
+  margin: 0;
+}
+
+/* "Copied" for a moment after a click */
+.pr-copyable button.pr-copy.is-copied::after {
+  content: attr(data-label-copied);
+  position: absolute;
+  inset-block-end: calc(100% + 4px);
+  inset-inline-end: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #1f2328;
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* names are short, the webhook URL wraps instead */
+.pr-instances .pr-instances__name,
+.pr-connections .pr-instances__name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.pr-instances .pr-provider,
+.pr-connections .pr-provider {
+  flex: none;
+  align-self: center;
+}
+
+.pr-instance-form .pr-provider,
+.pr-connection-form .pr-provider {
+  margin-inline-end: 6px;
+  vertical-align: -2px;
+}
+
+.pr-instances .pr-provider--github,
+.pr-instance-form .pr-provider--github,
+.pr-connections .pr-provider--github,
+.pr-connection-form .pr-provider--github { color: #1f2328; }
+.pr-instances .pr-provider--gitlab,
+.pr-instance-form .pr-provider--gitlab,
+.pr-connections .pr-provider--gitlab,
+.pr-connection-form .pr-provider--gitlab { color: #fc6d26; }
+
+/* Project settings » Pull requests: the connections of the project */
+
+/* apart from the allowed repositories and their Save button above */
+fieldset.pr-connections#pull-request-connections {
+  margin-top: 1.5em;
+}
+
+/* the setup below the form's buttons */
+h3.pr-connection-setup__title {
+  margin-top: 1.5em;
+}
+
+.pr-connection-form .pr-connection-form__url {
+  color: #6e7781;
+}
+
+.pr-connection-setup .pr-connection-setup__links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+
+/* the secret generated by the request, shown once */
+.pr-connection-setup code.pr-generated-secret {
+  display: inline-block;
+  padding: 2px 6px;
+  border: 1px solid #d4a72c;
+  border-radius: 4px;
+  background: #fff8c5;
+  font-size: 1.05em;
+  user-select: all;
+}
+
+/* Templates for branches and merge requests (plugin and project settings) */
+
+fieldset.pr-templates p.pr-templates__intro {
+  padding-inline-start: 0;
+}
+
+.pr-templates .pr-template-variables {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  max-inline-size: 60em;
+}
+
+.pr-templates .pr-template-variable {
+  white-space: nowrap;
+  color: #6e7781;
+}
+
+.pr-templates .pr-template-variable code {
+  color: #1f2328;
 }

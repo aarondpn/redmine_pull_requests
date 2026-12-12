@@ -1,8 +1,13 @@
-<% pull_requests = issue.pull_requests.to_a %>
+<% pull_requests = issue.pull_requests.includes(:instance).to_a %>
 <% can_manage = User.current.allowed_to?(:manage_pull_requests, issue.project) %>
+<%# Branches created from the issue without a pull request yet, and the permission to create them, with a connection
+    that has an access token (RedminePullRequests::BranchCreator) %>
+<% branches = issue.pull_request_branches.pending.sorted.includes(:instance, :user).to_a %>
+<% can_create_branches = User.current.allowed_to?(:create_pull_request_branches, issue.project) %>
+<% branch_connections = can_create_branches && PullRequestConnection.creating_for(issue.project).any? %>
 <% errors = local_assigns[:errors].presence %>
 <% show_form = errors && local_assigns.fetch(:show_form, true) %>
-<% if pull_requests.any? || can_manage %>
+<% if pull_requests.any? || branches.any? || can_manage || can_create_branches %>
 <% content_for :header_tags do %>
   <%# for all media, Redmine links plugin stylesheets for the screen only and the print styles would be lost %>
   <%= stylesheet_link_tag 'pull_requests', plugin: 'redmine_pull_requests', media: 'all' %>
@@ -45,6 +50,12 @@
                 'aria-controls': 'new-pull-request-form', 'aria-expanded': show_form.present?,
                 onclick: "$('#new-pull-request-form').toggle(); $('#pull_request_url:visible').focus(); return false;" %>
   <% end %>
+  <% if branch_connections %>
+    <%# The form is loaded when it is opened (pull_requests.js), without JavaScript on a page of its own %>
+    <%= link_to pull_request_octicon('git-branch', size: 14) + l(:label_pull_request_branch_new),
+                new_issue_pull_request_branch_path(issue), class: 'pr-header__action pr-header__action--octicon',
+                data: { pr_branch_toggle: true }, 'aria-controls': 'pull-request-branch-form', 'aria-expanded': false %>
+  <% end %>
   </span>
   </div>
 
@@ -68,13 +79,30 @@
   <% end %>
   <% end %>
 
+  <% if branch_connections %>
+    <div id="pull-request-branch-form" class="pr-branch-form-container" data-label-loading="<%= l(:label_loading) %>" hidden></div>
+  <% end %>
+
   <%# Repositories allowed in this project (Project settings » Pull requests) %>
   <%= render partial: 'pull_requests/repositories_hint', locals: { project: issue.project } if can_manage %>
+  <% if can_create_branches && !branch_connections && User.current.allowed_to?(:manage_pull_request_settings, issue.project) %>
+    <p class="pr-repositories-hint pr-branches-hint">
+      <%= l(:text_pull_request_branch_no_connection) %>
+      <%= link_to l(:label_pull_request_configure_connections), settings_project_path(issue.project, tab: 'pull_requests') %>
+    </p>
+  <% end %>
 
   <% if errors %>
     <div class="pr-errors" role="alert">
       <% errors.each do |error| %><p><%= error %></p><% end %>
     </div>
+  <% end %>
+
+  <% if branches.any? %>
+    <ul class="pr-branch-list">
+      <%= render partial: 'pull_request_branches/branch', collection: branches,
+                 locals: { issue: issue, can_dismiss: can_create_branches } %>
+    </ul>
   <% end %>
 
   <% if pull_requests.any? %>
@@ -83,7 +111,7 @@
                  locals: { issue: issue, can_manage: can_manage } %>
     </ul>
     <%= javascript_tag "window.RedminePullRequests && RedminePullRequests.init(document.getElementById('pull-requests'));" %>
-  <% elsif can_manage && PullRequestProjectSetting.repositories_configured?(issue.project) %>
+  <% elsif can_manage && branches.empty? && PullRequestProjectSetting.repositories_configured?(issue.project) %>
     <p class="pr-empty"><%= l(:text_pull_requests_empty) %></p>
   <% end %>
 </div>

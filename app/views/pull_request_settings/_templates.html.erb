@@ -1,0 +1,40 @@
+<%# The templates for branches and merge requests created from issues (RedminePullRequests::Templates), in the plugin
+    settings (the global defaults) and the project settings (blank: the global default, shown as placeholder).
+    param_names: template name => parameter name, values: name => value, placeholders: name => default %>
+<% templates = RedminePullRequests::Templates %>
+<fieldset class="box tabular pr-templates" id="pull-request-templates">
+  <legend><%= l(:label_pull_request_templates) %></legend>
+  <p class="pr-templates__intro"><em class="info"><%= intro %></em></p>
+  <p>
+    <%= label_tag 'pull_request_branch_name_template', l(:field_pull_request_branch_name_template) %>
+    <%= text_field_tag param_names['branch_name'], values['branch_name'], id: 'pull_request_branch_name_template', size: 60,
+                       maxlength: templates::MAX_LENGTHS['branch_name'], spellcheck: false, placeholder: placeholders['branch_name'],
+                       'aria-describedby': 'pull_request_branch_name_template_info' %>
+    <em class="info" id="pull_request_branch_name_template_info"><%= l(:text_pull_request_branch_name_template, length: templates::BRANCH_LENGTH) %></em>
+  </p>
+  <p>
+    <%= label_tag 'pull_request_title_template', l(:field_pull_request_title_template) %>
+    <%= text_field_tag param_names['title'], values['title'], id: 'pull_request_title_template', size: 60,
+                       maxlength: templates::MAX_LENGTHS['title'], placeholder: placeholders['title'],
+                       'aria-describedby': 'pull_request_title_template_info' %>
+    <em class="info" id="pull_request_title_template_info"><%= l(:text_pull_request_title_template) %></em>
+  </p>
+  <p>
+    <%= label_tag 'pull_request_description_template', l(:field_pull_request_description_template) %>
+    <%= text_area_tag param_names['description'], values['description'], id: 'pull_request_description_template', rows: 4, cols: 60,
+                      maxlength: templates::MAX_LENGTHS['description'], placeholder: placeholders['description'],
+                      'aria-describedby': 'pull_request_description_template_info' %>
+    <em class="info" id="pull_request_description_template_info">
+      <%= l(:text_pull_request_description_template, keywords: Setting.commit_ref_keywords.to_s.split(',').map(&:strip).reject(&:blank?).join(', ')) %>
+    </em>
+  </p>
+  <p>
+    <label><%= l(:label_pull_request_template_variables) %></label>
+    <span class="pr-template-variables" id="pull_request_template_variables">
+      <% templates::VARIABLES.each do |variable| %>
+        <span class="pr-template-variable"><code>{{<%= variable %>}}</code> <%= l(:"label_pull_request_variable_#{variable.tr('.', '_')}") %></span>
+      <% end %>
+    </span>
+    <em class="info"><%= l(:text_pull_request_template_variables) %></em>
+  </p>
+</fieldset>

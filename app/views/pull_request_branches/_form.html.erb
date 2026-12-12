@@ -1,0 +1,96 @@
+<%# Creates a branch (GitLab: and a draft merge request) for the issue. The repositories are those of the connections
+    with an access token (RedminePullRequests::RepositoryList), the base branch is the repository's default branch and
+    can be any other existing branch, the name comes from the template. pull_requests.js loads the branches of
+    another repository and updates the button and its description for its provider. remote: false on the page
+    without JavaScript.
+    One row like the link form: the labels are hidden and the fields named by their tooltips and icons, the
+    description of what the button creates is its tooltip (shown below the form only on the page without JavaScript). %>
+<% remote = local_assigns.fetch(:remote, true) %>
+<% entries = @repositories.entries %>
+<% grouped = entries.map(&:instance).uniq.size > 1 %>
+<% provider = @selected&.provider %>
+<% cancel = link_to l(:button_cancel), (remote ? '#' : issue_path(@issue)), class: 'pr-button', data: (remote ? { pr_branch_cancel: true } : {}) %>
+<%= form_tag issue_pull_request_branches_path(@issue), remote: remote, id: 'new-pull-request-branch-form',
+             class: 'pr-link-form pr-branch-form', data: { branches_url: branches_issue_pull_request_branches_path(@issue) } do %>
+  <% if @repositories.errors.any? %>
+    <div class="pr-errors pr-branch-form__load-errors" role="alert">
+      <% @repositories.errors.each do |connection, message, status| %>
+        <% if status == 403 %>
+          <p><%= l(:error_pull_request_branch_read_only, connection: connection.to_s, provider: connection.instance.provider_name,
+                   repository: connection.path, message: message) %></p>
+          <% if pull_request_connection_editable?(connection) %>
+            <p class="pr-errors__action"><%= link_to l(:label_pull_request_branch_edit_connection, connection: connection.to_s),
+                                                     edit_project_pull_request_connection_path(connection.project, connection) %></p>
+          <% end %>
+        <% else %>
+          <p><%= l(:error_pull_request_branch_repositories, connection: connection.to_s, message: message) %></p>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+  <% if entries.empty? %>
+    <div class="pr-link-form__row pr-branch-form__row">
+      <p class="pr-empty pr-branch-form__empty"><%= l(:text_pull_request_branch_no_repositories) %></p>
+      <%= cancel %>
+    </div>
+  <% else %>
+  <% hints = { 'github' => l(:text_pull_request_branch_hint_github, title: @title),
+               'gitlab' => l(:text_pull_request_branch_hint_gitlab, title: "Draft: #{@title}") } %>
+  <div class="pr-link-form__row pr-branch-form__row">
+    <div class="pr-branch-form__field pr-branch-form__field--repository" title="<%= l(:field_pull_request_branch_repository) %>">
+      <label for="pull_request_branch_repository">
+        <%= pull_request_octicon('repo') %>
+        <span class="hidden-for-sighted"><%= l(:field_pull_request_branch_repository) %></span>
+      </label>
+      <%# the whole path as tooltip, long ones are cut %>
+      <select name="repository" id="pull_request_branch_repository" title="<%= @selected.repository %>">
+        <% entries.group_by(&:instance).each do |instance, group| %>
+          <% options = capture do %>
+            <% group.each do |entry| %>
+              <%= content_tag(:option, entry.repository, value: entry.value, selected: entry == @selected,
+                              data: { provider: entry.provider, default_branch: entry.default_branch }) %>
+            <% end %>
+          <% end %>
+          <%= grouped ? content_tag(:optgroup, options, label: instance.name) : options %>
+        <% end %>
+      </select>
+      <%= pull_request_octicon('chevron-down', css_class: 'pr-branch-form__chevron') %>
+    </div>
+    <%# base and name stay together, the arrow reads "new branch from base" %>
+    <div class="pr-branch-form__branches">
+      <div class="pr-branch-form__field pr-branch-form__field--base" title="<%= l(:field_pull_request_branch_base) %>">
+        <label for="pull_request_branch_base">
+          <%= pull_request_octicon('git-branch') %><span class="pr-spinner"></span>
+          <span class="hidden-for-sighted"><%= l(:field_pull_request_branch_base) %></span>
+        </label>
+        <%= text_field_tag 'base', @base, id: 'pull_request_branch_base', list: 'pull-request-branch-bases', required: true,
+                           maxlength: 255, autocomplete: 'off', spellcheck: false, placeholder: l(:field_pull_request_branch_base) %>
+        <%# the repository the base branch is one of, pull_requests.js keeps it in sync with the repository %>
+        <%= hidden_field_tag 'base_repository', @selected.value, id: 'pull_request_branch_base_repository' %>
+        <datalist id="pull-request-branch-bases">
+          <% @base_branches.each do |name| %><option value="<%= name %>"></option><% end %>
+        </datalist>
+      </div>
+      <%= pull_request_octicon('arrow-right', css_class: 'pr-branch-form__arrow') %>
+      <div class="pr-branch-form__field pr-branch-form__field--name" title="<%= l(:field_pull_request_branch_name) %>">
+        <label for="pull_request_branch_name" class="hidden-for-sighted"><%= l(:field_pull_request_branch_name) %></label>
+        <%= text_field_tag 'name', @branch_name, id: 'pull_request_branch_name', required: true, maxlength: 255,
+                           autocomplete: 'off', spellcheck: false, placeholder: l(:field_pull_request_branch_name) %>
+      </div>
+    </div>
+    <div class="pr-branch-form__actions">
+      <%= submit_tag l(:"button_pull_request_branch_create_#{provider}"), class: 'pr-button pr-button--primary', name: nil,
+                     title: hints[provider], 'aria-describedby': 'pull_request_branch_hint',
+                     data: { label_github: l(:button_pull_request_branch_create_github),
+                             label_gitlab: l(:button_pull_request_branch_create_gitlab),
+                             disable_with: l(:label_pull_request_branch_creating) } %>
+      <%= cancel %>
+    </div>
+  </div>
+  <p class="pr-link-form__hint" id="pull_request_branch_hint"<%= ' hidden' if remote %>
+     data-hint-github="<%= hints['github'] %>" data-hint-gitlab="<%= hints['gitlab'] %>"><%= hints[provider] %></p>
+  <% end %>
+  <div id="pull-request-branch-errors" class="pr-errors" role="alert"<%= ' hidden' if @errors.blank? %>>
+    <%= render partial: 'pull_request_branches/errors' %>
+  </div>
+<% end %>

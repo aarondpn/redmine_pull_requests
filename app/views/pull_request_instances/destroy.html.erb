@@ -1,0 +1,39 @@
+<%= pull_request_instance_title @instance.name, l(:label_confirmation) %>
+
+<%= form_tag(pull_request_instance_path(@instance), method: :delete, id: 'pull-request-instance-destroy') do %>
+<div class="warning">
+  <p><strong><%= @instance.name %></strong> (<%= @instance.provider_name %>, <%= @instance.web_url %>)</p>
+  <% if @instance.is_default? %>
+    <p><%= l(:text_pull_request_instance_destroy_default, provider: @instance.provider_name,
+             url: pull_request_legacy_webhook_url(@instance.provider),
+             env: "REDMINE_PR_#{@instance.provider.upcase}_TOKEN, REDMINE_PR_#{@instance.provider.upcase}_WEBHOOK_SECRET") %></p>
+  <% end %>
+  <%# what is removed from Redmine, sentences with a count of zero are left out %>
+  <% sentences = [] %>
+  <% if @pull_requests_count.positive? %>
+    <% sentences << l(:text_pull_request_instance_destroy_pull_requests, count: @pull_requests_count,
+                      issues: l(:label_pull_request_instance_destroy_issues, count: @issues_count)) %>
+    <% sentences << l(:text_pull_request_instance_destroy_removed) %>
+    <% sentences << l(:"text_pull_request_instance_destroy_unchanged_#{@instance.provider}") %>
+  <% end %>
+  <% if @connections_count.positive? %>
+    <% sentences << l(:text_pull_request_instance_destroy_connections, count: @connections_count) %>
+  <% end %>
+  <% if @branches_count.positive? %>
+    <% sentences << l(:text_pull_request_instance_destroy_branches, count: @branches_count, provider: @instance.provider_name) %>
+  <% end %>
+  <% sentences << l(:text_pull_request_instance_destroy_irreversible) %>
+  <%# Japanese and Chinese sentences are not separated by spaces %>
+  <p><%= sentences.map { |sentence| sentence.end_with?('。') ? sentence : "#{sentence} " }.join.strip %></p>
+  <p>
+    <label class="inline">
+      <%= check_box_tag 'confirm', '1', false, required: true %>
+      <%= l(:label_pull_request_instance_destroy_confirm, name: @instance.name) %>
+    </label>
+  </p>
+</div>
+<p>
+  <%= submit_tag l(:button_delete) %>
+  <%= link_to l(:button_cancel), pull_request_settings_path %>
+</p>
+<% end %>

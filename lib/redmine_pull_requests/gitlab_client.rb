@@ -30,14 +30,14 @@ module RedminePullRequests
     end
 
     # Maps a REST API merge request object to PullRequest attributes
-    def self.attributes(data)
+    def self.attributes(data, web_url: nil)
       {
         url: data['web_url'],
         title: data['title'],
         state: STATES.fetch(data['state'], 'open'),
         draft: !!(data['draft'] || data['work_in_progress']),
         author_login: data.dig('author', 'username'),
-        author_avatar_url: avatar_url(data.dig('author', 'avatar_url')),
+        author_avatar_url: avatar_url(data.dig('author', 'avatar_url'), web_url),
         merged_by_login: (data['merge_user'] || data['merged_by'])&.dig('username'),
         head_ref: data['source_branch'],
         base_ref: data['target_branch'],
@@ -60,14 +60,14 @@ module RedminePullRequests
         checks_passed_count: nil, checks_failed_count: nil }
     end
 
-    # Merge requests affected by a comment or pipeline event
-    def self.affected_pull_requests(event, payload)
+    # Merge requests of the instance affected by a comment or pipeline event
+    def self.affected_pull_requests(instance, event, payload)
       return PullRequest.none unless DETAIL_EVENTS.include?(event)
 
       repository = payload.dig('project', 'path_with_namespace')
       raise InvalidPayload, 'invalid project' unless RedminePullRequests.valid_repository?(provider, repository)
 
-      scope = PullRequest.in_repository(provider, repository)
+      scope = PullRequest.in_repository(instance, repository)
       affected = scope.where(number: [payload.dig('merge_request', 'iid')].grep(Integer))
       sha = payload.dig('object_attributes', 'sha') if event == 'Pipeline Hook'
       affected = affected.or(scope.where(head_sha: sha)) if sha.is_a?(String) && sha.size <= 64
@@ -79,7 +79,7 @@ module RedminePullRequests
     # "Merge Request Hook" payload => WebhookEvent. The payload has less details
     # than the API (no author name, no commit count), so only known attributes
     # are set and the rest is loaded from the API if a token is configured.
-    def self.webhook_event(payload)
+    def self.webhook_event(payload, instance)
       data = payload['object_attributes']
       return unless payload['object_kind'] == 'merge_request' && data.is_a?(Hash)
 
@@ -98,13 +98,13 @@ module RedminePullRequests
         opened_at: data['created_at'],
         synced_at: Time.now
       }
-      attributes.merge!(author_login: user['username'], author_avatar_url: avatar_url(user['avatar_url'])) if action == 'open'
+      attributes.merge!(author_login: user['username'], author_avatar_url: avatar_url(user['avatar_url'], instance.web_url)) if action == 'open'
       attributes[:merged_by_login] = user['username'] if action == 'merge'
       attributes[:merged_at] = data['merged_at'] || data['updated_at'] if state == 'merged'
       attributes[:closed_at] = data['closed_at'] || data['updated_at'] if state == 'closed'
 
       WebhookEvent.new(
-        provider: provider,
+        instance: instance,
         repository: repository,
         number: data['iid'],
         attributes: attributes,
@@ -114,10 +114,19 @@ module RedminePullRequests
         link: LINK_ACTIONS.include?(action) && (action != 'update' || link_update?(payload)),
         merge: action == 'merge' && state == 'merged',
         refresh: true,
-        activity: activity(payload, attributes)
+        activity: activity(payload, attributes),
+        fork: fork?(data)
       )
     rescue TypeError
       raise InvalidPayload, 'invalid merge request'
+    end
+
+    # The source project is another one than the target project (a fork), nil
+    # if the payload doesn't tell
+    def self.fork?(data)
+      source = data['source_project_id']
+      target = data['target_project_id']
+      source != target if source.is_a?(Integer) && target.is_a?(Integer)
     end
 
     # Opened / ready for review, approved, merged or closed. The keys stay the
@@ -157,11 +166,11 @@ module RedminePullRequests
       changes.is_a?(Hash) && data['oldrev'].blank? && (LINK_CHANGES & changes.keys).any?
     end
 
-    # Self-hosted instances return avatar paths relative to the GitLab URL
-    def self.avatar_url(url)
+    # Self-hosted instances return avatar paths relative to their web URL
+    def self.avatar_url(url, web_url)
       return if url.blank?
 
-      url.start_with?('/') ? RedminePullRequests.web_url(provider).chomp('/') + url : url
+      url.start_with?('/') && web_url.present? ? web_url.to_s.chomp('/') + url : url
     end
 
     # Loads the merge request with commits, reviewers and discussions. Parts
@@ -169,7 +178,7 @@ module RedminePullRequests
     def fetch(repository, number)
       path = "/projects/#{ERB::Util.url_encode(repository)}/merge_requests/#{number.to_i}"
       data, = get(path)
-      attributes = self.class.attributes(data)
+      attributes = self.class.attributes(data, web_url: @web_url)
       attributes[:repository] = canonical_repository(repository, data.dig('references', 'full').to_s.sub(/!\d+\z/, ''))
       attributes.merge!(optional { { commits_count: commits_count(path) } })
       attributes.merge!(optional { reviews(path, data) })
@@ -177,7 +186,62 @@ module RedminePullRequests
       attributes
     end
 
+    # The project with this path, [{repository:, default_branch:}]; else
+    # the projects of the group with this path and its subgroups, as far as
+    # the token may push to them (Developer), without archived ones and
+    # projects shared with the group, sorted by path, at most +limit+
+    def repositories(path, limit:)
+      project = project(path)
+      return [] if project[:archived]
+
+      [project]
+    rescue Error => e
+      raise unless e.status == 404
+
+      query = { include_subgroups: true, archived: false, with_shared: false, min_access_level: 30,
+                simple: true, order_by: 'path', sort: 'asc' }.to_query
+      list = get_list("/groups/#{ERB::Util.url_encode(path)}/projects?#{query}", pages: (limit / 100.0).ceil)
+      list.first(limit).map { |data| repository_entry(data) }
+    end
+
+    # {repository:, default_branch:, archived:} of a project
+    def project(repository)
+      data, = get("/projects/#{ERB::Util.url_encode(repository)}")
+      repository_entry(data).merge(archived: !!data['archived'])
+    end
+
+    # Names of the project's branches, at most +limit+
+    def branches(repository, limit:)
+      list = get_list("/projects/#{ERB::Util.url_encode(repository)}/repository/branches", pages: (limit / 100.0).ceil)
+      list.first(limit).map { |branch| branch['name'] }
+    end
+
+    # Creates the branch +name+ from the branch +base+
+    def create_branch(repository, name, base)
+      create("/projects/#{ERB::Util.url_encode(repository)}/repository/branches", branch: name, ref: base)
+    end
+
+    # Creates a draft merge request (the API has no draft attribute, the
+    # "Draft:" prefix of the title makes it one), returns the PullRequest
+    # attributes with repository and number
+    def create_merge_request(repository, source:, target:, title:, description:)
+      data = create("/projects/#{ERB::Util.url_encode(repository)}/merge_requests",
+                    source_branch: source, target_branch: target, title: "Draft: #{title}", description: description)
+      raise Error, 'invalid response' unless data.is_a?(Hash) && data['iid'].is_a?(Integer)
+
+      self.class.attributes(data, web_url: @web_url).merge(
+        repository: canonical_repository(repository, data.dig('references', 'full').to_s.sub(/!\d+\z/, '')),
+        number: data['iid'], commits_count: 0
+      )
+    end
+
     private
+
+    def repository_entry(data)
+      raise Error, 'invalid response' unless data.is_a?(Hash) && data['path_with_namespace'].is_a?(String)
+
+      { repository: data['path_with_namespace'], default_branch: data['default_branch'] }
+    end
 
     def commits_count(path)
       commits, response = get("#{path}/commits?per_page=100")
@@ -208,7 +272,7 @@ module RedminePullRequests
     end
 
     def reviewer(user, state)
-      { 'login' => user['username'], 'avatar_url' => self.class.avatar_url(user['avatar_url']), 'state' => state }
+      { 'login' => user['username'], 'avatar_url' => self.class.avatar_url(user['avatar_url'], @web_url), 'state' => state }
     end
 
     def unresolved_threads(path)
